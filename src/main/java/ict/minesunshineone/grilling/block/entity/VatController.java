@@ -46,7 +46,9 @@ public final class VatController extends WorkstationController {
             ItemStack before=held.clone();PotFill prepared;
             try { prepared=preparePot(before); } catch (IllegalArgumentException invalid) { reject(player); return; }
             if(prepared==null){reject(player);return;}
-            if(replaceHand(player,hand,before,prepared.result(),()->potMatches(prepared),()->commitPot(prepared)))OilPotController.pour(player.getLocation(),prepared.state());
+            if(replaceHand(player,hand,before,prepared.result(),()->potMatches(prepared),()->commitPot(prepared)))
+                sound(player.getLocation().toBlockLocation().add(.5,.5,.5), SoundCategory.PLAYERS, current.lavaSound(), false,
+                        .9f, .8f + .5f * prepared.state().points() / 64);
             return;
         }
         var filled = grilling().vatFluids().filled(Items.id(held));
@@ -54,16 +56,16 @@ public final class VatController extends WorkstationController {
         if (filled != null && filled.oil() != OilPotState.Type.FAT) {
             ItemStack empty = Items.create(filled.empty(), 1);
             if (empty == null || !transferFluid(player,hand,empty,filled.fluid(),filled.amount(),true)) { reject(player); return; }
-            sound(filled.lavaSound(), false, .9f, .8f + .5f * tank.amount() / VatTank.CAPACITY); return;
+            sound(location().add(.5,.5,.5),SoundCategory.BLOCKS,filled.lavaSound(),false,.9f,.8f+.5f*tank.amount()/VatTank.CAPACITY); return;
         }
         var empty = grilling().vatFluids().empty(Items.id(held), tank.fluid(), tank.amount());
         if (empty != null) {
             ItemStack output = Items.create(empty.filled(), 1);
-            if (output != null) { if(transferFluid(player,hand,output,tank.fluid(),empty.amount(),false))sound(empty.lavaSound(), true, 1, 1); return; }
+            if (output != null) { if(transferFluid(player,hand,output,tank.fluid(),empty.amount(),false))fluidSound(player,empty.lavaSound(),true); return; }
         }
         if (filled != null) {
             ItemStack output = Items.create(filled.empty(), 1);
-            if (output != null && transferFluid(player,hand,output,filled.fluid(),filled.amount(),true)) { sound(filled.lavaSound(), false, 1, 1); return; }
+            if (output != null && transferFluid(player,hand,output,filled.fluid(),filled.amount(),true)) { fluidSound(player,filled.lavaSound(),false); return; }
         }
         player.sendActionBar(Component.translatable("message.kaleidoscope_grilling.big_vat_status", Component.text(tank.amount() / 1000f), Component.text(8)));
     }
@@ -84,11 +86,18 @@ public final class VatController extends WorkstationController {
         java.util.function.BooleanSupplier valid=()->initialized&&template!=null&&tank.fluid().equals(beforeFluid)&&tank.amount()==before
                 &&(fill?tank.fill(fluid,amount,true):tank.drain(fluid,amount,true))==amount;
         Runnable commit=()->{if(fill)tank.fill(fluid,amount,false);else tank.drain(fluid,amount,false);};
-        return player.getGameMode()==GameMode.CREATIVE?claim(player,List.of(),valid,commit):exchange(player,hand,output,valid,commit);
+        if(player.getGameMode()==GameMode.CREATIVE)return claim(player,List.of(),valid,commit);
+        var held=player.getInventory().getItem(hand).clone();
+        // NeoForge transforms an unstacked container in the hand that initiated the transfer.
+        if(held.getAmount()==1)return replaceHand(player,hand,held,output,valid,()->{commit.run();return true;});
+        return exchange(player,hand,output,valid,commit);
     }
-    private void sound(boolean lava, boolean fill, float volume, float pitch) {
-        location().getWorld().playSound(location().add(.5, .5, .5), fill ? lava ? Sound.ITEM_BUCKET_FILL_LAVA : Sound.ITEM_BUCKET_FILL
-                : lava ? Sound.ITEM_BUCKET_EMPTY_LAVA : Sound.ITEM_BUCKET_EMPTY, volume, pitch);
+    private static void fluidSound(Player player,boolean lava,boolean fill){
+        sound(player.getLocation().add(0,.5,0),SoundCategory.BLOCKS,lava,fill,1,1);
+    }
+    private static void sound(Location at,SoundCategory category,boolean lava,boolean fill,float volume,float pitch){
+        at.getWorld().playSound(at,fill ? lava ? Sound.ITEM_BUCKET_FILL_LAVA : Sound.ITEM_BUCKET_FILL
+                : lava ? Sound.ITEM_BUCKET_EMPTY_LAVA : Sound.ITEM_BUCKET_EMPTY,category,volume,pitch);
     }
     private static void reject(Player player) { player.sendActionBar(Component.translatable("message.kaleidoscope_grilling.big_vat_reject")); }
     @Override public boolean begin() { return false; }

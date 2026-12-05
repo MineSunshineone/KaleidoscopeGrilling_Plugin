@@ -42,7 +42,13 @@ public final class OilApplianceBehavior extends BukkitBlockBehavior implements E
         if (!Bukkit.isOwnedByCurrentRegion(player) || !Bukkit.isOwnedByCurrentRegion(location) || player.getGameMode() == GameMode.SPECTATOR
                 || !BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, location)) return InteractionResult.FAIL;
         EquipmentSlot hand = context.getHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
-        if (station.equals("big_vat")) { var vat = OilPressApi.controller(location, VatController.class); if (vat != null) vat.interact(player, hand); }
+        if (station.equals("big_vat")) {
+            var inventory=player.getInventory();
+            // A transparent carrier generates both hand uses. Do not let a status-only empty main hand take the off-hand action.
+            if(hand==EquipmentSlot.HAND&&inventory.getItemInMainHand().isEmpty()&&!inventory.getItemInOffHand().isEmpty())
+                return InteractionResult.PASS;
+            var vat = OilPressApi.controller(location, VatController.class); if (vat != null) vat.interact(player, hand);
+        }
         else { var press = OilPressApi.controller(location, OilPressController.class); if (press != null) press.interact(player, hand); }
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

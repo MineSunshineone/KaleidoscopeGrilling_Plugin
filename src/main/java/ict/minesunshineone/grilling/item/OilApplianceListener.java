@@ -9,6 +9,8 @@ import net.momirealms.craftengine.libraries.antigrieflib.Flag;
 import org.bukkit.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
 
 public final class OilApplianceListener implements Listener {
     private final KaleidoscopeGrillingPlugin plugin;
@@ -19,6 +21,20 @@ public final class OilApplianceListener implements Listener {
         if (!id.equals(VatData.ID) && !id.equals("kaleidoscope_grilling:oil_press")) return;
         if (!Bukkit.isOwnedByCurrentRegion(event.player()) || !Bukkit.isOwnedByCurrentRegion(event.location())
                 || !BukkitCraftEngine.instance().antiGriefProvider().test(event.player(), Flag.PLACE, event.location())) event.setCancelled(true);
+    }
+    // After the custom block-use changes the hand, a transparent carrier can send a vanilla bucket
+    // use too. Never let that second use place or pick up fluid through the vat face.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void emptyBucket(PlayerBucketEmptyEvent event){
+        if(usesVat(event.getPlayer(),event.getBlockClicked().getLocation()))event.setCancelled(true);
+    }
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void fillBucket(PlayerBucketFillEvent event){
+        if(usesVat(event.getPlayer(),event.getBlockClicked().getLocation()))event.setCancelled(true);
+    }
+    private boolean usesVat(org.bukkit.entity.Player player,Location clicked){
+        return plugin.isEnabled()&&Bukkit.isOwnedByCurrentRegion(player)&&Bukkit.isOwnedByCurrentRegion(clicked)
+                &&player.getWorld()==clicked.getWorld()&&!player.isSneaking()&&OilPressApi.controller(clicked,VatController.class)!=null;
     }
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void breaking(BlockBreakEvent event) {

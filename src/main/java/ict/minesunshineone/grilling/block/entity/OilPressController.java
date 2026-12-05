@@ -2,6 +2,7 @@ package ict.minesunshineone.grilling.block.entity;
 
 import ict.minesunshineone.grilling.api.OilPressContainerApi;
 import ict.minesunshineone.grilling.api.OilPressApi;
+import ict.minesunshineone.grilling.block.entity.render.OilPressAnimation;
 import ict.minesunshineone.grilling.api.OilPressApi.InspectionResult;
 import ict.minesunshineone.grilling.recipe.OilPressProcess;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
@@ -88,9 +89,8 @@ public final class OilPressController extends WorkstationController {
         int power = power(held);
         if (power > 0) {
             if (cakes() < 4) player.sendActionBar(Component.translatable("message.kaleidoscope_grilling.press_need_full_batch", Component.text(cakes()), Component.text(4)));
-            if (process.press(player.getUniqueId(), world().getGameTime(), power, cakes())) {
-                if (hand == EquipmentSlot.HAND) player.swingMainHand(); else player.swingOffHand();
-            }
+            if (process.press(player.getUniqueId(), world().getGameTime(), power, cakes()))
+                OilPressAnimation.start(player,hand,hand==EquipmentSlot.HAND||power(player.getInventory().getItemInMainHand())>0);
             return;
         }
         player.sendActionBar(status());

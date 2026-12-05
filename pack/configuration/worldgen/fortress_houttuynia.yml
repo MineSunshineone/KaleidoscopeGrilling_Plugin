@@ -1,0 +1,7 @@
+kaleidoscope_grilling:fortress_wart_replacement:
+  kaleidoscope_grilling:default:
+    structure: minecraft:fortress
+    replacement: kaleidoscope_grilling:houttuynia_crop
+    percentage: 25
+    blocks_per_tick: 2048
+    age_mapping: [0, 3, 7, 7]

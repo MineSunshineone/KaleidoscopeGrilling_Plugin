@@ -1,0 +1,1 @@
+Server plugin adaptation by MineSunshineOne, 2026. Original names, models, textures, audio and recipe data retain upstream attribution and licenses. Client mod loaders/predicates removed; recipes and gameplay adapted to CraftEngine.

@@ -1,0 +1,31 @@
+package ict.minesunshineone.grilling.crop;
+
+import java.lang.invoke.*;
+import net.momirealms.craftengine.proxy.minecraft.util.RandomSourceProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockStateProxy;
+import net.momirealms.craftengine.proxy.minecraft.core.BlockPosProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.phys.Vec3Proxy;
+
+/** Cached native entry points preserve the native random stream and damage result. */
+public final class PepperNative {
+    private static final MethodHandle INT=method(RandomSourceProxy.CLASS,"nextInt",MethodType.methodType(int.class,Object.class,int.class),int.class);
+    private static final MethodHandle FLOAT=method(RandomSourceProxy.CLASS,"nextFloat",MethodType.methodType(float.class,Object.class));
+    private static final MethodHandle STUCK=method(EntityProxy.CLASS,"makeStuckInBlock",MethodType.methodType(void.class,Object.class,Object.class,Object.class),BlockStateProxy.CLASS,Vec3Proxy.CLASS);
+    private static final MethodHandle SCHEDULE=method(type("net.minecraft.world.level.ScheduledTickAccess"),"scheduleTick",MethodType.methodType(void.class,Object.class,Object.class,Object.class,int.class),BlockPosProxy.CLASS,type("net.minecraft.world.level.block.Block"),int.class);
+    private static final MethodHandle BERRY=method(type("net.minecraft.world.damagesource.DamageSources"),"sweetBerryBush",MethodType.methodType(Object.class,Object.class));
+    private static final MethodHandle HURT=method(EntityProxy.CLASS,"hurtServer",MethodType.methodType(boolean.class,Object.class,Object.class,Object.class,float.class),type("net.minecraft.server.level.ServerLevel"),type("net.minecraft.world.damagesource.DamageSource"),float.class);
+    private static final Object SLOW=Vec3Proxy.INSTANCE.newInstance(.8,.75,.8);
+    private PepperNative() { }
+    public static int nextInt(Object random,int bound) {try{return (int)INT.invokeExact(random,bound);}catch(Throwable error){throw failure("nextInt",error);}}
+    public static float nextFloat(Object random) {try{return (float)FLOAT.invokeExact(random);}catch(Throwable error){throw failure("nextFloat",error);}}
+    public static void schedule(Object level,Object pos,Object block,int delay) {try{SCHEDULE.invokeExact(level,pos,block,delay);}catch(Throwable error){throw failure("scheduleTick",error);}}
+    public static void slow(Object entity,Object state) {try{STUCK.invokeExact(entity,state,SLOW);}catch(Throwable error){throw failure("makeStuckInBlock",error);}}
+    public static boolean sting(Object entity,Object level) {
+        try {Object source=(Object)BERRY.invokeExact(EntityProxy.INSTANCE.damageSources(entity));return (boolean)HURT.invokeExact(entity,level,source,1f);}
+        catch(Throwable error){throw failure("hurtServer",error);}
+    }
+    private static Class<?> type(String name) {try{return Class.forName(name);}catch(ClassNotFoundException error){throw new ExceptionInInitializerError(error);}}
+    private static MethodHandle method(Class<?> owner,String name,MethodType signature,Class<?>... args) {try{return MethodHandles.publicLookup().unreflect(owner.getMethod(name,args)).asType(signature);}catch(ReflectiveOperationException error){throw new ExceptionInInitializerError(error);}}
+    private static IllegalStateException failure(String operation,Throwable error) {return new IllegalStateException("Native pepper operation failed: "+operation,error);}
+}

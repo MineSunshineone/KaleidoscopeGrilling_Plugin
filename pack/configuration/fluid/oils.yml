@@ -1,0 +1,19 @@
+kaleidoscope_grilling:oils:
+  kaleidoscope_grilling:canola:
+    oil_type: canola
+    bucket: kaleidoscope_grilling:canola_oil_bucket
+    bucket_points: 8
+    heat_ticks: 1200
+    held_model: kaleidoscope_grilling:oil_pot_canola
+  kaleidoscope_grilling:secret_chili:
+    oil_type: secret_chili
+    bucket: kaleidoscope_grilling:secret_chili_oil_bucket
+    bucket_points: 8
+    heat_ticks: 12000
+    held_model: kaleidoscope_grilling:oil_pot_secret_chili
+  kaleidoscope_grilling:premium_chili:
+    oil_type: premium_chili
+    bucket: kaleidoscope_grilling:premium_chili_oil_bucket
+    bucket_points: 8
+    heat_ticks: 24000
+    held_model: kaleidoscope_grilling:oil_pot_premium_chili

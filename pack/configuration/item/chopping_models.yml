@@ -1,0 +1,126 @@
+items:
+  kaleidoscope_grilling:chopping_board/carrot_dice/0:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/carrot_dice/0
+  kaleidoscope_grilling:chopping_board/carrot_dice/1:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/carrot_dice/1
+  kaleidoscope_grilling:chopping_board/carrot_dice/2:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/carrot_dice/2
+  kaleidoscope_grilling:chopping_board/carrot_dice/3:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/carrot_dice/3
+  kaleidoscope_grilling:chopping_board/carrot_dice/4:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/carrot_dice/4
+  kaleidoscope_grilling:chopping_board/houttuynia/0:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/houttuynia/0
+  kaleidoscope_grilling:chopping_board/houttuynia/1:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/houttuynia/1
+  kaleidoscope_grilling:chopping_board/houttuynia/2:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/houttuynia/2
+  kaleidoscope_grilling:chopping_board/houttuynia/3:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/houttuynia/3
+  kaleidoscope_grilling:chopping_board/houttuynia/4:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/houttuynia/4
+  kaleidoscope_grilling:chopping_board/potato_slice/0:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/potato_slice/0
+  kaleidoscope_grilling:chopping_board/potato_slice/1:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/potato_slice/1
+  kaleidoscope_grilling:chopping_board/potato_slice/2:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/potato_slice/2
+  kaleidoscope_grilling:chopping_board/potato_slice/3:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/potato_slice/3
+  kaleidoscope_grilling:chopping_board/potato_slice/4:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/potato_slice/4
+  kaleidoscope_grilling:chopping_board/raw_mantou_slice/0:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_mantou_slice/0
+  kaleidoscope_grilling:chopping_board/raw_mantou_slice/1:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_mantou_slice/1
+  kaleidoscope_grilling:chopping_board/raw_mantou_slice/2:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_mantou_slice/2
+  kaleidoscope_grilling:chopping_board/raw_mantou_slice/3:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_mantou_slice/3
+  kaleidoscope_grilling:chopping_board/raw_mantou_slice/4:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_mantou_slice/4
+  kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/0:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/0
+  kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/1:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/1
+  kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/2:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/2
+  kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/3:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/3
+  kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/4:
+    material: minecraft:paper
+    model:
+      type: minecraft:model
+      path: kaleidoscope_grilling:chopping_board/raw_sweet_potato_sheet/4

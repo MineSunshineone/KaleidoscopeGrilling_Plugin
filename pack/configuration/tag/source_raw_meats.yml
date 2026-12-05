@@ -1,0 +1,6 @@
+# Fixed original item-tag contribution; optional add-ons supply their own members.
+item_tags:
+  c:raw_meats:
+    - craftengine:kaleidoscope_grilling:beef_chunks
+    - craftengine:kaleidoscope_grilling:chicken_skin
+    - craftengine:kaleidoscope_grilling:chicken_wing

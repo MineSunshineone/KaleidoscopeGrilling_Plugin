@@ -1,0 +1,27 @@
+kaleidoscope_grilling:knife_sources:
+  kaleidoscope_grilling:default:
+    knives:
+      - '#kaleidoscopecookery:kitchen_knife'
+      - '#kaleidoscope_cookery:kitchen_knife'
+    dragon_egg:
+      block: minecraft:dragon_egg
+      result: kaleidoscope_grilling:dragon_egg_powder
+      min: 1
+      max: 1
+      durability: 1
+    mob_drops:
+      minecraft:chicken:
+        result: kaleidoscope_grilling:chicken_wing
+        min: 1
+        max: 2
+        chance: 1
+      minecraft:cow:
+        result: kaleidoscopecookery:raw_cow_offal
+        min: 1
+        max: 2
+        chance: 1
+      minecraft:squid:
+        result: kaleidoscope_grilling:squid_tentacle
+        min: 2
+        max: 3
+        chance: 0.5

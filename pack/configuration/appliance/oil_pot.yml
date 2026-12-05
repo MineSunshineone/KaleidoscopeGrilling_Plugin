@@ -1,0 +1,183 @@
+blocks:
+  kaleidoscope_grilling:oil_pot:
+    settings:
+      hardness: 0.5
+      resistance: 0.5
+      push_reaction: immoveable
+      item: kaleidoscope_grilling:oil_pot_empty
+    behavior:
+      type: kaleidoscope_grilling:oil_pot
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        oil:
+          type: int
+          min: 0
+          max: 4
+          default: 0
+      appearances:
+        north_0:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/empty
+            yaw: 180
+        north_1:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/fat
+            yaw: 180
+        north_2:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/canola
+            yaw: 180
+        north_3:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/secret_chili
+            yaw: 180
+        north_4:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/premium_chili
+            yaw: 180
+        south_0:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/empty
+            yaw: 0
+        south_1:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/fat
+            yaw: 0
+        south_2:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/canola
+            yaw: 0
+        south_3:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/secret_chili
+            yaw: 0
+        south_4:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/premium_chili
+            yaw: 0
+        east_0:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/empty
+            yaw: -90
+        east_1:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/fat
+            yaw: -90
+        east_2:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/canola
+            yaw: -90
+        east_3:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/secret_chili
+            yaw: -90
+        east_4:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/premium_chili
+            yaw: -90
+        west_0:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/empty
+            yaw: 90
+        west_1:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/fat
+            yaw: 90
+        west_2:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/canola
+            yaw: 90
+        west_3:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/secret_chili
+            yaw: 90
+        west_4:
+          state: minecraft:oxidized_copper_lantern
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscope_grilling/oil_pot/premium_chili
+            yaw: 90
+      variants:
+        facing=north,oil=0:
+          appearance: north_0
+        facing=north,oil=1:
+          appearance: north_1
+        facing=north,oil=2:
+          appearance: north_2
+        facing=north,oil=3:
+          appearance: north_3
+        facing=north,oil=4:
+          appearance: north_4
+        facing=south,oil=0:
+          appearance: south_0
+        facing=south,oil=1:
+          appearance: south_1
+        facing=south,oil=2:
+          appearance: south_2
+        facing=south,oil=3:
+          appearance: south_3
+        facing=south,oil=4:
+          appearance: south_4
+        facing=east,oil=0:
+          appearance: east_0
+        facing=east,oil=1:
+          appearance: east_1
+        facing=east,oil=2:
+          appearance: east_2
+        facing=east,oil=3:
+          appearance: east_3
+        facing=east,oil=4:
+          appearance: east_4
+        facing=west,oil=0:
+          appearance: west_0
+        facing=west,oil=1:
+          appearance: west_1
+        facing=west,oil=2:
+          appearance: west_2
+        facing=west,oil=3:
+          appearance: west_3
+        facing=west,oil=4:
+          appearance: west_4
+    loot:
+      pools: []

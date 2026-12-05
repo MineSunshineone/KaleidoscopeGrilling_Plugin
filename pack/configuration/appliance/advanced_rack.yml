@@ -1,0 +1,188 @@
+blocks:
+  kaleidoscope_grilling:advanced_rack:
+    settings:
+      item: kaleidoscope_grilling:advanced_rack
+      hardness: 2
+      resistance: 2
+      map_color: wood
+      burnable: true
+      burn_chance: 0
+      fire_spread_chance: 0
+      tags:
+        - minecraft:mineable/axe
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      light_block: 0
+      sounds:
+        place: minecraft:block.wood.place
+        break: minecraft:block.wood.break
+        hit: minecraft:block.wood.hit
+        step: minecraft:block.wood.step
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscope_grilling:advanced_rack
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: south
+        spice_level:
+          type: int
+          min: 0
+          max: 4
+          default: 0
+      appearances:
+        facing=north,spice_level=0:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_0
+        facing=east,spice_level=0:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_0
+            y: 90
+        facing=south,spice_level=0:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_0
+            y: 180
+        facing=west,spice_level=0:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_0
+            y: 270
+        facing=north,spice_level=1:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_1
+        facing=east,spice_level=1:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_1
+            y: 90
+        facing=south,spice_level=1:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_1
+            y: 180
+        facing=west,spice_level=1:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_1
+            y: 270
+        facing=north,spice_level=2:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_2
+        facing=east,spice_level=2:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_2
+            y: 90
+        facing=south,spice_level=2:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_2
+            y: 180
+        facing=west,spice_level=2:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_2
+            y: 270
+        facing=north,spice_level=3:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_3
+        facing=east,spice_level=3:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_3
+            y: 90
+        facing=south,spice_level=3:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_3
+            y: 180
+        facing=west,spice_level=3:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_3
+            y: 270
+        facing=north,spice_level=4:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_4
+        facing=east,spice_level=4:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_4
+            y: 90
+        facing=south,spice_level=4:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_4
+            y: 180
+        facing=west,spice_level=4:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/advanced_rack_4
+            y: 270
+      variants:
+        facing=north,spice_level=0:
+          appearance: facing=north,spice_level=0
+        facing=east,spice_level=0:
+          appearance: facing=east,spice_level=0
+        facing=south,spice_level=0:
+          appearance: facing=south,spice_level=0
+        facing=west,spice_level=0:
+          appearance: facing=west,spice_level=0
+        facing=north,spice_level=1:
+          appearance: facing=north,spice_level=1
+        facing=east,spice_level=1:
+          appearance: facing=east,spice_level=1
+        facing=south,spice_level=1:
+          appearance: facing=south,spice_level=1
+        facing=west,spice_level=1:
+          appearance: facing=west,spice_level=1
+        facing=north,spice_level=2:
+          appearance: facing=north,spice_level=2
+        facing=east,spice_level=2:
+          appearance: facing=east,spice_level=2
+        facing=south,spice_level=2:
+          appearance: facing=south,spice_level=2
+        facing=west,spice_level=2:
+          appearance: facing=west,spice_level=2
+        facing=north,spice_level=3:
+          appearance: facing=north,spice_level=3
+        facing=east,spice_level=3:
+          appearance: facing=east,spice_level=3
+        facing=south,spice_level=3:
+          appearance: facing=south,spice_level=3
+        facing=west,spice_level=3:
+          appearance: facing=west,spice_level=3
+        facing=north,spice_level=4:
+          appearance: facing=north,spice_level=4
+        facing=east,spice_level=4:
+          appearance: facing=east,spice_level=4
+        facing=south,spice_level=4:
+          appearance: facing=south,spice_level=4
+        facing=west,spice_level=4:
+          appearance: facing=west,spice_level=4
+    loot:
+      pools: []
+kaleidoscope_grilling:rack_items:
+  kaleidoscope_grilling:advanced_rack:
+    seasonings:
+      - kaleidoscopecookery:oil_pot
+      - kaleidoscope_grilling:empty_seasoning_bottle
+      - kaleidoscope_grilling:pending_seasoning
+      - kaleidoscope_grilling:special_seasoning
+      - kaleidoscopecookery:oil_pot_empty
+      - kaleidoscope_grilling:oil_pot
+      - kaleidoscope_grilling:oil_pot_empty
+    tools:
+      - '#kaleidoscopecookery:kitchen_knife'
+      - '#kaleidoscopecookery:kitchen_shovel'
+      - minecraft:flint_and_steel

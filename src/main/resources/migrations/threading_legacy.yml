@@ -1,0 +1,199 @@
+recipes:
+  kaleidoscope_grilling:thread_raw_beef_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:beef_chunks
+      - kaleidoscopecookery:red_chili
+      - kaleidoscope_grilling:beef_chunks
+    result:
+      id: kaleidoscope_grilling:raw_beef_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_pork_belly_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:raw_pork_belly
+      - kaleidoscopecookery:green_chili
+      - kaleidoscopecookery:raw_pork_belly
+    result:
+      id: kaleidoscope_grilling:raw_pork_belly_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_chicken_skin_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:chicken_skin
+      - kaleidoscope_grilling:chicken_skin
+    result:
+      id: kaleidoscope_grilling:raw_chicken_skin_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_mid_wing_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:chicken_wing
+      - kaleidoscopecookery:red_chili
+      - kaleidoscope_grilling:chicken_wing
+    result:
+      id: kaleidoscope_grilling:raw_mid_wing_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_squid_tentacle_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:squid_tentacle
+      - kaleidoscope_grilling:squid_tentacle
+      - kaleidoscope_grilling:squid_tentacle
+    result:
+      id: kaleidoscope_grilling:raw_squid_tentacle_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_fish_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      -   - minecraft:cod
+          - minecraft:pufferfish
+          - minecraft:salmon
+          - minecraft:tropical_fish
+    result:
+      id: kaleidoscope_grilling:raw_fish_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_sweet_potato_sheet_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:raw_sweet_potato_sheet
+      - kaleidoscope_grilling:minced_houttuynia
+      - kaleidoscope_grilling:minced_houttuynia
+    result:
+      id: kaleidoscope_grilling:raw_sweet_potato_sheet_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_potato_slice_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:potato_slice
+      - kaleidoscope_grilling:potato_slice
+      - kaleidoscope_grilling:potato_slice
+    result:
+      id: kaleidoscope_grilling:raw_potato_slice_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_caterpillar_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:caterpillar
+    result:
+      id: kaleidoscope_grilling:raw_caterpillar_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_mushroom_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      -   - minecraft:brown_mushroom
+          - minecraft:red_mushroom
+      - kaleidoscope_grilling:carrot_dice
+      -   - minecraft:brown_mushroom
+          - minecraft:red_mushroom
+    result:
+      id: kaleidoscope_grilling:raw_mushroom_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_bun_slice_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscope_grilling:raw_mantou_slice
+      - kaleidoscope_grilling:raw_mantou_slice
+      - kaleidoscope_grilling:raw_mantou_slice
+    result:
+      id: kaleidoscope_grilling:raw_bun_slice_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_ender_pearl_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - minecraft:ender_pearl
+      - minecraft:beetroot
+      - minecraft:ender_pearl
+    result:
+      id: kaleidoscope_grilling:raw_ender_pearl_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_meatball_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:raw_meatball
+      - kaleidoscopecookery:raw_meatball
+      - kaleidoscopecookery:raw_meatball
+    result:
+      id: kaleidoscope_grilling:raw_meatball_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_slime_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - minecraft:slime_ball
+      - kaleidoscope_grilling:houttuynia
+      - minecraft:slime_ball
+    result:
+      id: kaleidoscope_grilling:raw_slime_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_meat_and_bone_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:raw_cut_small_meats
+      - minecraft:bone
+      - kaleidoscopecookery:raw_cut_small_meats
+    result:
+      id: kaleidoscope_grilling:raw_meat_and_bone_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_fried_egg_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:fried_egg
+      - kaleidoscopecookery:fried_egg
+    result:
+      id: kaleidoscope_grilling:raw_fried_egg_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_gluten_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:raw_dough
+      - kaleidoscopecookery:raw_dough
+    result:
+      id: kaleidoscope_grilling:raw_gluten_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_lamb_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - kaleidoscopecookery:raw_lamb_chops
+      - kaleidoscopecookery:oil
+      - kaleidoscopecookery:raw_lamb_chops
+    result:
+      id: kaleidoscope_grilling:raw_lamb_skewer
+      count: 1
+  kaleidoscope_grilling:thread_raw_golden_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - minecraft:golden_apple
+      - minecraft:totem_of_undying
+      - minecraft:golden_carrot
+    result:
+      id: kaleidoscope_grilling:raw_golden_skewer
+      count: 1
+  kaleidoscope_grilling:thread_ordinary_skewer:
+    type: shapeless
+    ingredients:
+      - minecraft:stick
+      - minecraft:poisonous_potato
+      - minecraft:spider_eye
+      - minecraft:pufferfish
+    result:
+      id: kaleidoscope_grilling:ordinary_skewer
+      count: 1

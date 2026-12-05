@@ -1,0 +1,34 @@
+blocks:
+  kaleidoscope_grilling:seasoning_bottle:
+    settings:
+      hardness: 0
+      resistance: 0.3
+      push_reaction: immoveable
+      item: kaleidoscope_grilling:special_seasoning
+      sounds:
+        break: kaleidoscope_grilling:seasoning_bottle_place
+        place: kaleidoscope_grilling:seasoning_bottle_place
+        hit: kaleidoscope_grilling:seasoning_bottle_place
+        step: minecraft:block.glass.step
+        fall: minecraft:block.glass.fall
+    behavior:
+      type: kaleidoscope_grilling:seasoning_bottle
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 4
+          default: 1
+      appearances:
+        bottle:
+          state: minecraft:barrier
+          transparent: true
+      variants:
+        '':
+          appearance: bottle
+    loot:
+      pools: []

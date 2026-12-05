@@ -1,0 +1,21 @@
+name: KaleidoscopeGrillingPlugin
+version: '${version}'
+main: ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin
+bootstrapper: ict.minesunshineone.grilling.plugin.GrillingBootstrap
+api-version: '26.3'
+folia-supported: true
+authors: [MineSunshineOne]
+description: 森罗物语烟火的 CraftEngine 服务端迁移
+dependencies:
+  server:
+    CraftEngine:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    KaleidoscopeCookeryPlugin:
+      load: BEFORE
+      required: false
+      join-classpath: true
+permissions:
+  kaleidoscope_grilling.admin:
+    default: op

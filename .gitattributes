@@ -1,0 +1,116 @@
+# Keep archived registry definitions byte-exact on Windows checkouts.
+/tavern/src/main/resources/datapack/** -text
+
+# These CE entries are compared byte-for-byte to nested pack ZIPs and QA receipts.
+/packs/kaleidoscope_tavern/configuration/item/painting_models.yml text eol=lf
+/packs/kaleidoscope_tavern/configuration/furniture/decorations.yml text eol=lf
+/packs/kaleidoscope_tavern/configuration/world_liquor/painting*.yml text eol=lf
+/coverage/binary/ce09-*.json text eol=lf
+/coverage/binary/ce35-*.json text eol=lf
+
+# Source bamboo overlays use the same bytes on Windows, Linux and in the embedded pack.
+/packs/kaleidoscope_chinesefood/configuration/furniture/bamboo_bench.yml text eol=lf
+/packs/kaleidoscope_chinesefood/configuration/furniture/bamboo_table.yml text eol=lf
+/packs/kaleidoscope_chinesefood/configuration/recipe/crafting.yml text eol=lf
+/packs/kaleidoscope_chinesefood/configuration/gui/categories.yml text eol=lf
+/packs/kaleidoscope_chinesefood/configuration/item/source_bamboo_furniture.yml text eol=lf
+/coverage/binary/ce-bamboo-source-identity-*.json text eol=lf
+/coverage/binary/ce-oil-pot-couplet-client-20261202.json text eol=lf
+/coverage/binary/ce-dassai-drink-and-loot-client-20261202.json text eol=lf
+/coverage/binary/ce-pressing-full-hands-client-20261202.json text eol=lf
+/coverage/binary/ce-r7-grape-age-zero-dispersed-20261202.json text eol=lf
+/coverage/binary/ce-end-three-brushable-client-20261202.json text eol=lf
+/coverage/binary/ce-grill-real-oil-refill-and-brush-20261202.json text eol=lf
+/coverage/binary/ce37-oil-all-slot-cold-20261202.json text eol=lf
+
+# The detached recipe probe and handoff receipt pin exact candidate bytes.
+/tools/ce_index_exceptions/kitchen_reset_candidate.yml text eol=lf
+/coverage/binary/ce-index-exceptions-20261202.json text eol=lf
+/coverage/binary/ce-source-workbench-cold-20261202.json text eol=lf
+/tools/ce_source_workbench/02c72b1-kitchen-pack.patch -diff -text
+/coverage/binary/ce-millstone-live-parity-20261202.json text eol=lf
+/packs/kaleidoscope_chinesefood/compat/cookery.yml text eol=lf
+/tools/ce_millstone_full/e80cf94-kitchen-pack.patch -diff -text
+/coverage/binary/ce-kitchen-heat-rice-cold-20261202.json text eol=lf
+/tools/ce_kitchen_heat_rice/*-kitchen-*.patch -diff -text
+
+# Stock shaker YAML and the evidence receipt share exact handoff hashes.
+/packs/kaleidoscope_tavern/configuration/recipe/workstations.yml text eol=lf
+/coverage/binary/ce-tavern-shaker-freezer-20261202.json text eol=lf
+/coverage/binary/ce-chopping-live-catalog-20261202.json text eol=lf
+/coverage/binary/ce-remaining-stockpot-20261202.json text eol=lf
+
+# Exact resource-pack overlays and final device receipt share their archive hashes.
+/packs/kaleidoscope_grilling/compat/grilling_bowls.yml text eol=lf
+/packs/kaleidoscope_grilling/configuration/item/items.yml text eol=lf
+/coverage/binary/ce-final-device-parity-20261202.json text eol=lf
+
+/coverage/binary/ce-workbench-first-cold-and-correction-20261202.json text eol=lf
+/tools/ce_source_workbench/kitchen-bamboo-rice-tag-serializer.patch -diff -text
+/coverage/binary/ce-workbench-correction-cold-20261202.json text eol=lf
+/coverage/binary/ce-workbench-retained-stage-20261202.json text eol=lf
+/coverage/binary/ce-steamer-interaction-source-gaps-20261202.json text eol=lf
+/coverage/binary/ce-workbench-retained-client-20261202.json text eol=lf
+/coverage/binary/ce-steamer-actions-stage-20261202.json text eol=lf
+/tools/ce_source_workbench/kitchen-steamer-layer-loot.patch -diff -text
+/coverage/binary/ce-steamer-actions-isolation-review-20261202.json text eol=lf
+/coverage/binary/ce-steamer-loot-relay-isolation-20261202.json text eol=lf
+/coverage/binary/ce-steamer-actions-retained-stage-20261202.json text eol=lf
+/coverage/binary/ce-steamer-actions-retained-client-20261202.json text eol=lf
+/coverage/binary/ce-seven-scope-source-index-after-steamers-20261202.json text eol=lf
+/coverage/binary/ce-steamer-environment-stage-20261202.json text eol=lf
+/tools/ce_source_workbench/kitchen-steamer-wet-states.patch -diff -text
+/coverage/binary/ce-steamer-environment-carrier-repair-20261202.json text eol=lf
+/tools/ce_source_workbench/kitchen-steamer-wet-slab-carriers.patch -diff -text
+/tools/ce_source_workbench/kitchen-steamer-native-fluid.patch -diff -text
+/coverage/binary/ce-steamer-environment-isolation-review-20261202.json text eol=lf
+/coverage/binary/ce-steamer-native-fluid-stage-20261202.json text eol=lf
+/coverage/binary/ce-steamer-native-fluid-isolation-20261202.json text eol=lf
+/coverage/binary/ce-steamer-native-fluid-retained-stage-20261202.json text eol=lf
+/coverage/binary/ce-steamer-manual-wet-removal-stage-20261202.json text eol=lf
+/coverage/binary/ce-seven-scope-source-index-after-steamer-water-20261202.json text eol=lf
+/coverage/binary/ce-steamer-manual-wet-removal-isolation-20261202.json text eol=lf
+/coverage/binary/ce-steamer-manual-wet-removal-retained-stage-20261202.json text eol=lf
+/coverage/binary/ce-steamer-manual-wet-removal-retained-client-20261202.json text eol=lf
+/coverage/binary/ce-tavern-literal-renames-native-20261202.json text eol=lf
+/coverage/binary/ce-steamer-manual-current-seven-scope-20261202.json text eol=lf
+/coverage/binary/ce-end-graded-placed-native-20261202.json text eol=lf
+/coverage/binary/ce-end-graded-placed-client-20261202.json text eol=lf
+/coverage/binary/ce-chinese-pickle-matrix-native-20261202.json text eol=lf
+/coverage/binary/ce-chinese-pickle-matrix-client-20261202.json text eol=lf
+/coverage/binary/ce-chinese-pickle-matrix-food-client-20261202.json text eol=lf
+
+# Verified Nether stockpot source and embedded pack stay byte identical on checkout.
+/packs/kaleidoscope_nether/compat/cookery.yml text eol=lf
+/coverage/binary/ce-nether-star-stockpot-20261203.json text eol=lf
+/coverage/binary/ce-nether-sauerkraut-*.json text eol=lf
+/coverage/binary/ce-nether-six-stockpots-*.json text eol=lf
+/coverage/binary/ce-nether-wok-catalog-*.json text eol=lf
+/coverage/binary/ce-nether-wok-meat-*.json text eol=lf
+/coverage/binary/ce-full-wok-routes-*.json text eol=lf
+/coverage/binary/ce-chinese-wok-meat-*.json text eol=lf
+/coverage/binary/ce-full-wok-alignment*.json text eol=lf
+/coverage/binary/ce-adjacent-food-quality-*.json text eol=lf
+/coverage/binary/ce-full-wok-effects-*.json text eol=lf
+/coverage/binary/ce-full-stockpot-*.json text eol=lf
+/coverage/binary/ce-handoff-fresh-*.json text eol=lf
+/coverage/binary/ce-stockpot-provider-repair-*.json text eol=lf
+/coverage/binary/ce-vanilla-cooking-*.json text eol=lf
+/coverage/binary/ce-current-source-index-queue-*.json text eol=lf
+/coverage/binary/ce-kitchen-workbench-candidates-*.json text eol=lf
+/coverage/binary/ce-workbench-oven-cold-client-*.json text eol=lf
+/tools/ce_source_workbench/kitchen-workbench-tag-members.patch text eol=lf whitespace=-blank-at-eol
+/coverage/binary/ce-current-millstone-reconciled-*.json text eol=lf
+/coverage/binary/ce-tavern-original-station-*.json text eol=lf
+/packs/kaleidoscope_tavern/configuration/world_liquor/freezer.yml text eol=lf
+/packs/kaleidoscope_tavern/resourcepack/assets/kaleidoscope_tavern/models/block/world_liquor/freezer_surface/kaleidoscope_world_liquor/**/*.json text eol=lf
+/packs/kaleidoscope_tavern/licenses/WORLD_LIQUOR_121_STATIONS_NOTICE.txt text eol=lf
+/packs/kaleidoscope_tavern/configuration/category/tavern.yml text eol=lf
+/packs/kaleidoscope_tavern/configuration/world_liquor/cocktails_121.yml text eol=lf
+/packs/kaleidoscope_tavern/licenses/WORLD_LIQUOR_121_COCKTAILS_NOTICE.txt text eol=lf
+/packs/kaleidoscope_tavern/resourcepack/assets/kaleidoscope_world_liquor/lang/*.json text eol=lf
+/packs/kaleidoscope_tavern/resourcepack/assets/kaleidoscope_world_liquor/models/block/mixology/*.json -text
+/packs/kaleidoscope_tavern/resourcepack/assets/kaleidoscope_world_liquor/models/item/gin_tonic.json -text whitespace=cr-at-eol
+
+# This managed Kitchen variant shares byte-level fingerprints with its embedded package.
+/packs/kaleidoscope_chinesefood/compat/kitchen-crafting.yml text eol=lf

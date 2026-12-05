@@ -1,0 +1,199 @@
+blocks:
+  kaleidoscope_grilling:grill:
+    settings:
+      hardness: 3
+      resistance: 3
+      push_reaction: immoveable
+      item: kaleidoscope_grilling:grill
+      map_color: metal
+      luminance: 0
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      light_block: 0
+      sounds:
+        break:
+          id: minecraft:block.lantern.break
+          pitch: 0.64
+        place:
+          id: minecraft:block.lantern.place
+          pitch: 0.64
+        step:
+          id: minecraft:block.lantern.step
+          pitch: 0.8
+        hit:
+          id: minecraft:block.lantern.hit
+          pitch: 0.4
+        fall:
+          id: minecraft:block.lantern.fall
+          pitch: 0.6
+      tags:
+        - minecraft:mineable/pickaxe
+    behavior:
+      type: kaleidoscope_grilling:grill
+      extinguish_tags:
+        - kaleidoscopecookery:extinguish_stove
+        - minecraft:shovels
+        - kaleidoscopecookery:kitchen_shovel
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        legged:
+          type: boolean
+          default: false
+        lit:
+          type: boolean
+          default: false
+      appearances:
+        facing=north,legged=false,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat
+        facing=east,legged=false,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat
+            y: 90
+        facing=south,legged=false,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat
+            y: 180
+        facing=west,legged=false,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat
+            y: 270
+        facing=north,legged=false,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat_lit
+        facing=east,legged=false,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat_lit
+            y: 90
+        facing=south,legged=false,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat_lit
+            y: 180
+        facing=west,legged=false,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_flat_lit
+            y: 270
+        facing=north,legged=true,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged
+        facing=east,legged=true,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged
+            y: 90
+        facing=south,legged=true,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged
+            y: 180
+        facing=west,legged=true,lit=false:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged
+            y: 270
+        facing=north,legged=true,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged_lit
+        facing=east,legged=true,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged_lit
+            y: 90
+        facing=south,legged=true,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged_lit
+            y: 180
+        facing=west,legged=true,lit=true:
+          auto_state: solid
+          model:
+            path: kaleidoscope_grilling:block/grill_legged_lit
+            y: 270
+      variants:
+        facing=north,legged=false,lit=false:
+          appearance: facing=north,legged=false,lit=false
+          settings:
+            luminance: 0
+        facing=east,legged=false,lit=false:
+          appearance: facing=east,legged=false,lit=false
+          settings:
+            luminance: 0
+        facing=south,legged=false,lit=false:
+          appearance: facing=south,legged=false,lit=false
+          settings:
+            luminance: 0
+        facing=west,legged=false,lit=false:
+          appearance: facing=west,legged=false,lit=false
+          settings:
+            luminance: 0
+        facing=north,legged=false,lit=true:
+          appearance: facing=north,legged=false,lit=true
+          settings:
+            luminance: 7
+        facing=east,legged=false,lit=true:
+          appearance: facing=east,legged=false,lit=true
+          settings:
+            luminance: 7
+        facing=south,legged=false,lit=true:
+          appearance: facing=south,legged=false,lit=true
+          settings:
+            luminance: 7
+        facing=west,legged=false,lit=true:
+          appearance: facing=west,legged=false,lit=true
+          settings:
+            luminance: 7
+        facing=north,legged=true,lit=false:
+          appearance: facing=north,legged=true,lit=false
+          settings:
+            luminance: 0
+        facing=east,legged=true,lit=false:
+          appearance: facing=east,legged=true,lit=false
+          settings:
+            luminance: 0
+        facing=south,legged=true,lit=false:
+          appearance: facing=south,legged=true,lit=false
+          settings:
+            luminance: 0
+        facing=west,legged=true,lit=false:
+          appearance: facing=west,legged=true,lit=false
+          settings:
+            luminance: 0
+        facing=north,legged=true,lit=true:
+          appearance: facing=north,legged=true,lit=true
+          settings:
+            luminance: 7
+        facing=east,legged=true,lit=true:
+          appearance: facing=east,legged=true,lit=true
+          settings:
+            luminance: 7
+        facing=south,legged=true,lit=true:
+          appearance: facing=south,legged=true,lit=true
+          settings:
+            luminance: 7
+        facing=west,legged=true,lit=true:
+          appearance: facing=west,legged=true,lit=true
+          settings:
+            luminance: 7
+    loot:
+      pools:
+        - rolls: 1
+          conditions:
+            - type: survives_explosion
+          entries:
+            - type: item
+              item: kaleidoscope_grilling:grill

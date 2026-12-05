@@ -1,0 +1,9 @@
+kaleidoscope_grilling:pepper_worldgen:
+  kaleidoscope_grilling:pepper_tree:
+    rarity: 16
+    max_water_depth: 0
+    heightmap: OCEAN_FLOOR
+    step: vegetal_decoration
+    biome_tag: minecraft:is_forest
+    log: kaleidoscope_grilling:pepper_log
+    leaves: kaleidoscope_grilling:pepper_leaves

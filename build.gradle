@@ -1,0 +1,48 @@
+plugins { id 'java' }
+
+group = 'ict.minesunshineone'
+version = '0.2.0'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+def serverDir = providers.gradleProperty('serverDir').orElse(providers.environmentVariable('KALEIDOSCOPE_SERVER_DIR'))
+def serverHome = file(serverDir.orElse('local-server').get())
+dependencies {
+    compileOnly fileTree(new File(serverHome, 'plugins')) { include 'KaleidoscopeCookeryPlugin-*.jar' }
+    compileOnly files(new File(serverHome, 'versions/26.3/shiroha-26.3.jar'))
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.222-stable'
+    compileOnly fileTree(new File(serverHome, 'plugins')) { include 'craft-engine-paper-plugin-26.10*.jar' }
+    compileOnly fileTree(new File(serverHome, 'plugins/CraftEngine/libs')) {
+        include 'net/bytebuddy/**/*-remapped.jar', 'net/kyori/**/*-remapped.jar',
+                'net/momirealms/craft-engine-bukkit-proxy/**/*.jar', 'org/snakeyaml/**/*-remapped.jar'
+    }
+
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+    doFirst {
+        if (!serverDir.isPresent() || !new File(serverHome, 'plugins/CraftEngine/libs').isDirectory()) {
+            throw new GradleException('Set -PserverDir to an initialized 26.3 server directory with CraftEngine 26.10.')
+        }
+    }
+}
+def bundleCraftEnginePack = tasks.register('bundleCraftEnginePack', Zip) {
+    from layout.projectDirectory.dir('pack')
+    destinationDirectory = layout.buildDirectory.dir('generated/ce')
+    archiveFileName = 'pack.zip'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+processResources {
+    from(bundleCraftEnginePack.flatMap { it.archiveFile })
+    filesMatching(['paper-plugin.yml', 'plugin.yml']) { expand(version: project.version) }
+}
+jar {
+    archiveBaseName = 'KaleidoscopeGrillingPlugin'
+    manifest { attributes('paperweight-mappings-namespace': 'mojang') }
+}

@@ -1,0 +1,26 @@
+images:
+  kaleidoscope_grilling:status/kaleidoscope_grilling/dragon_blood:
+    font: kaleidoscope_grilling:effects
+    file: kaleidoscope_grilling:mob_effect/dragon_blood.png
+    height: 12
+    ascent: 10
+  kaleidoscope_grilling:status/kaleidoscope_grilling/heavy_metal:
+    font: kaleidoscope_grilling:effects
+    file: kaleidoscope_grilling:mob_effect/heavy_metal.png
+    height: 12
+    ascent: 10
+  kaleidoscope_grilling:status/kaleidoscope_grilling/heavy_metal_poisoning:
+    font: kaleidoscope_grilling:effects
+    file: kaleidoscope_grilling:mob_effect/heavy_metal_poisoning.png
+    height: 12
+    ascent: 10
+  kaleidoscope_grilling:status/kaleidoscope_grilling/invincible:
+    font: kaleidoscope_grilling:effects
+    file: kaleidoscope_grilling:mob_effect/invincible.png
+    height: 12
+    ascent: 10
+  kaleidoscope_grilling:status/kaleidoscope_grilling/numb:
+    font: kaleidoscope_grilling:effects
+    file: kaleidoscope_grilling:mob_effect/numb.png
+    height: 12
+    ascent: 10

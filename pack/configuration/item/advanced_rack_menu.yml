@@ -1,0 +1,4 @@
+items:
+  show:kaleidoscope_grilling/advanced_rack/deposit:
+    material: minecraft:paper
+    texture: kaleidoscope_grilling:gui/advanced_rack_deposit

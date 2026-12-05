@@ -1,0 +1,9 @@
+kaleidoscope_grilling:kitchen_chopping_overrides:
+  kaleidoscope_grilling:beef_chunks:
+    target: kaleidoscopecookery:chop_raw_cow_offal_from_beef
+    input: minecraft:beef
+    expected: kaleidoscopecookery:raw_cow_offal
+    result: kaleidoscope_grilling:beef_chunks
+    count: 2
+    stage: 5
+    expected_stage: 5

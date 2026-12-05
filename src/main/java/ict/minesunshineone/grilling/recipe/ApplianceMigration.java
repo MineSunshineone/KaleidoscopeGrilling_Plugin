@@ -14,21 +14,39 @@ import org.yaml.snakeyaml.nodes.*;
 /** Replace recognized prototype definitions before CE loads them; saved workstation data keeps its key. */
 public final class ApplianceMigration {
     private static final String NS="kaleidoscope_grilling:",FILE="configuration/appliance/workstations.yml",CRAFTING="configuration/recipe/crafting.yml";
+    private static final String VAT="configuration/appliance/big_vat.yml";
+    private static final String LEGACY_VAT_LF="f37f36e723c6d629f9f84d57a9db82dc66d9363afb1a13eebdd5b03692cbf97c";
     private ApplianceMigration(){ }
     public static int apply(Path pack,InputStream source)throws IOException {
         if(source==null)throw new IOException("Missing appliance pack template");
-        String appliances=null,chopping=null,skewers=null,tags=null,crafting=null;
+        String appliances=null,chopping=null,skewers=null,tags=null,crafting=null,vat=null;
         try(var zip=new ZipInputStream(source)){java.util.zip.ZipEntry entry;while((entry=zip.getNextEntry())!=null){
-            if(!Set.of(FILE,"compat/cookery.yml","configuration/recipe/skewers.yml","migrations/skewer-tags.json",CRAFTING).contains(entry.getName()))continue;
+            if(!Set.of(FILE,"compat/cookery.yml","configuration/recipe/skewers.yml","migrations/skewer-tags.json",CRAFTING,VAT).contains(entry.getName()))continue;
             byte[] bytes=zip.readNBytes(8_388_609);if(bytes.length>8_388_608)throw new IOException("Oversized appliance template");
             String text=new String(bytes,StandardCharsets.UTF_8);
-            switch(entry.getName()){case FILE->appliances=text;case "compat/cookery.yml"->chopping=text;case "configuration/recipe/skewers.yml"->skewers=text;case "migrations/skewer-tags.json"->tags=text;case CRAFTING->crafting=text;}
-            if(appliances!=null&&chopping!=null&&skewers!=null&&tags!=null&&crafting!=null)break;
+            switch(entry.getName()){case FILE->appliances=text;case "compat/cookery.yml"->chopping=text;case "configuration/recipe/skewers.yml"->skewers=text;case "migrations/skewer-tags.json"->tags=text;case CRAFTING->crafting=text;case VAT->vat=text;}
+            if(appliances!=null&&chopping!=null&&skewers!=null&&tags!=null&&crafting!=null&&vat!=null)break;
         }}
         if(appliances==null||chopping==null)throw new IOException("Missing grill configuration template");
         int changed=apply(pack,appliances,tags)+chopping(pack.toRealPath(),chopping)+skewerBookTag(pack.toRealPath());
         return changed+(skewers!=null&&tags!=null?skewerIngredients(pack.toRealPath(),skewers,tags):0)
-                +(crafting!=null?stockSmokingTiming(pack,crafting):0);
+                +(crafting!=null?stockSmokingTiming(pack,crafting):0)+(vat!=null?stockVatCarrier(pack,vat):0);
+    }
+    /** Replace only the previous shipped barrier carrier, never an operator's customized vat. */
+    static int stockVatCarrier(Path pack,String replacement)throws IOException {
+        Path root=pack.toRealPath(),file=root.resolve(VAT);
+        for(Path path=file;!path.equals(root);path=path.getParent())
+            if(Files.isSymbolicLink(path))throw new IOException("Symlink in Grilling vat configuration: "+path);
+        if(!Files.isRegularFile(file)||Files.size(file)>65_536)return 0;
+        byte[] original=Files.readAllBytes(file);
+        String normalized=new String(original,StandardCharsets.UTF_8).replace("\r\n","\n");
+        if(!sha256(normalized.getBytes(StandardCharsets.UTF_8)).equals(LEGACY_VAT_LF))return 0;
+        var vat=load(replacement).getConfigurationSection("blocks."+NS+"big_vat");
+        if(vat==null||!"minecraft:brick_slab[type=double,waterlogged=false]".equals(vat.getString("state.state"))
+                ||!vat.getBoolean("settings.require_correct_tools")||!vat.getStringList("settings.tags").contains("minecraft:mineable/pickaxe"))
+            throw new IOException("Missing stock vat mining definition");
+        save(file,original,replacement);
+        return 1;
     }
     /** In 26.3 the smoker divides the recipe's work by the ordinary fuel multiplier (2). */
     @SuppressWarnings("unchecked") static int stockSmokingTiming(Path pack,String source)throws IOException {

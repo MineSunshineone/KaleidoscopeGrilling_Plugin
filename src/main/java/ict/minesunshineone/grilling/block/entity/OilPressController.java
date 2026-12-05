@@ -24,6 +24,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.GameRules;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.Particle;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.*;
@@ -55,6 +56,9 @@ public final class OilPressController extends WorkstationController {
     private KaleidoscopeGrillingPlugin grilling() { return (KaleidoscopeGrillingPlugin) plugin; }
     private org.bukkit.World world() { return (org.bukkit.World) blockEntity.world.world().platformWorld(); }
     private Location location() { return new Location(world(), blockEntity.pos.x(), blockEntity.pos.y(), blockEntity.pos.z()); }
+    private void playBlockSound(Sound sound,float volume,float pitch) {
+        world().playSound(location().add(.5,.5,.5),sound,SoundCategory.BLOCKS,volume,pitch);
+    }
     public boolean owned() { return !finishing && !delivering() && sourceOwned(); }
     public Object container() { return owned() ? container : null; }
     private ItemStack stack() { return inputs.isEmpty() ? ItemStack.empty() : inputs.getFirst(); }
@@ -78,7 +82,7 @@ public final class OilPressController extends WorkstationController {
             ItemStack next=prepareCake(held);
             if(next==null){player.sendActionBar(Component.translatable("message.kaleidoscope_grilling.press_full"));return;}
             var before=copyItems(inputs);ItemStack original=held.clone(),remaining=player.getGameMode()==org.bukkit.GameMode.CREATIVE?original:original.asQuantity(original.getAmount()-1);
-            if(replaceHand(player,hand,original,remaining,()->before.equals(inputs)&&!process.waiting,()->{inputs.clear();inputs.add(next);return true;}))world().playSound(location(), Sound.BLOCK_GRASS_PLACE, .8f, 1);
+            if(replaceHand(player,hand,original,remaining,()->before.equals(inputs)&&!process.waiting,()->{inputs.clear();inputs.add(next);return true;}))playBlockSound(Sound.BLOCK_GRASS_PLACE,.8f,1);
             return;
         }
         int power = power(held);
@@ -102,7 +106,7 @@ public final class OilPressController extends WorkstationController {
         if (!owned()) return;
         if (process.advance()) tryFinish();
         for (UUID playerId : process.impacts(cakes())) {
-            world().playSound(location(), Sound.BLOCK_ANVIL_LAND, 1.15f, .82f + ThreadLocalRandom.current().nextFloat() * .12f);
+            playBlockSound(Sound.BLOCK_ANVIL_LAND,1.15f,.82f + ThreadLocalRandom.current().nextFloat() * .12f);
             world().spawnParticle(Particle.CRIT, location().add(.5, .9, .5), 14, .32, .18, .32, .08);
             Player player = Bukkit.getPlayer(playerId); Component status = status();
             if (player != null) player.getScheduler().run(plugin, task -> player.sendActionBar(status), null);
@@ -127,7 +131,7 @@ public final class OilPressController extends WorkstationController {
                 &&before.equals(inputs)&&process.progress==progress&&process.delay==delay&&process.waiting==waiting;
         java.util.function.BooleanSupplier valid=()->same.getAsBoolean()&&lifecycle==version&&blockEntity.blockState==state&&CraftEngineBlocks.getCustomBlockState(location().getBlock())==state
                 &&plugin.activation()==activation&&plugin.contentGeneration()==generation;
-        var status=new OilPressContainerApi.Status[]{OilPressContainerApi.Status.NO_CONTAINER};boolean done=false;finishing=true;
+        var status=new OilPressContainerApi.Status[]{OilPressContainerApi.Status.REGION_UNAVAILABLE};boolean done=false;finishing=true;
         try{
             status[0]=OilPressContainerApi.probeNearby(location(),recipe.count());
             if(status[0]==OilPressContainerApi.Status.SUCCESS)done=PreparedEntityOutput.give(spawn,residue,plugin,item->{item.setPickupDelay(10);item.setVelocity(new Vector(facing.stepX()*.22,.18,facing.stepZ()*.22));},valid,()->{
@@ -138,9 +142,15 @@ public final class OilPressController extends WorkstationController {
         }catch(RuntimeException failure){plugin.getLogger().log(java.util.logging.Level.WARNING,"Oil press output refused; uncommitted inputs retained",failure);}
         finally{finishing=false;if(!done&&same.getAsBoolean()&&!CraftEngine.instance().isReloading()){process.noContainer();changed();}}
         if(!done){
-            if(sourceOwned())failure(status[0]==OilPressContainerApi.Status.FULL?Component.translatable("message.kaleidoscope_grilling.press_vat_full"):status[0]==OilPressContainerApi.Status.INCOMPATIBLE?Component.translatable("message.kaleidoscope_grilling.press_wrong_vat"):Component.text("暂时无法完成出油，油饼已保留；请检查容器和输出限制后再试"));return false;
+            if(sourceOwned()) {
+                if(status[0]==OilPressContainerApi.Status.FULL)failure("message.kaleidoscope_grilling.press_vat_full");
+                else if(status[0]==OilPressContainerApi.Status.INCOMPATIBLE)failure("message.kaleidoscope_grilling.press_wrong_vat");
+                else if(status[0]==OilPressContainerApi.Status.NO_CONTAINER)failure("message.kaleidoscope_grilling.press_no_vat");
+                else failure(Component.text("暂时无法完成出油，油饼已保留；请检查容器和输出限制后再试"));
+            }
+            return false;
         }
-        if(sourceOwned())try{world().playSound(location(),Sound.BLOCK_PISTON_CONTRACT,.8f,.9f);}catch(RuntimeException failure){plugin.getLogger().log(java.util.logging.Level.WARNING,"Oil press committed but its sound failed",failure);}return true;
+        if(sourceOwned())try{playBlockSound(Sound.BLOCK_PISTON_CONTRACT,.8f,.9f);}catch(RuntimeException failure){plugin.getLogger().log(java.util.logging.Level.WARNING,"Oil press committed but its sound failed",failure);}return true;
     }
     private void failure(String key) { failure(Component.translatable(key)); }
     private void failure(Component message) {

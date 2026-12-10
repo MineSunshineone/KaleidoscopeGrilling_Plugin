@@ -13,13 +13,23 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** Multi-version (1.21.1-26.3) breathing predicate hook (matches both shouldEffectsRefillAirsupply and hasWaterBreathing). */
+/** Multi-version (1.21.1-26.3) breathing predicate hook (selects shouldEffectsRefillAirsupply on >=26.3, else hasWaterBreathing). */
 final class NativeOilLivingHook {
     private static final String ENTITY = Entity.class.getName().replace('.', '/');
     private static final String LIVING = LivingEntity.class.getName().replace('.', '/');
     private static final String BRIDGE = NativeOilLivingBridge.class.getName().replace('.', '/');
+    private static final String REFILL_METHOD = resolveRefillMethod();
 
     private NativeOilLivingHook() { }
+
+    private static String resolveRefillMethod() {
+        try {
+            net.minecraft.world.effect.MobEffectUtil.class.getDeclaredMethod("shouldEffectsRefillAirsupply", LivingEntity.class);
+            return "shouldEffectsRefillAirsupply";
+        } catch (NoSuchMethodException legacy) {
+            return "hasWaterBreathing";
+        }
+    }
 
     static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder) {
         return builder.visit(Advice.to(Scope.class).on(named("baseTick").and(takesArguments(0))))
@@ -53,7 +63,7 @@ final class NativeOilLivingHook {
                                             hook = "waterBreather";
                                         }
                                         if (opcode == Opcodes.INVOKESTATIC && "net/minecraft/world/effect/MobEffectUtil".equals(owner)
-                                                && ("shouldEffectsRefillAirsupply".equals(name) || "hasWaterBreathing".equals(name))) {
+                                                && REFILL_METHOD.equals(name)) {
                                             this.refill++;
                                             hook = "refill";
                                         }

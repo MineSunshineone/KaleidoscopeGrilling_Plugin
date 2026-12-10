@@ -522,6 +522,8 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
     @Override
     public void onEnable() {
         super.onEnable();
+        this.worldOils.installEntityPhysics(getClass().getClassLoader());
+        getServer().getPluginManager().registerEvents(this.worldOils, this);
         this.grassSeedDrops = new GrassSeedDrops();
         getServer().getPluginManager().registerEvents(this.grassSeedDrops, this);
         getServer().getPluginManager().registerEvents(new CookeryVinegar(this), this);
@@ -531,8 +533,6 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.fortressWart = new FortressWartReplacement(this);
         this.oilParticles = new NativeOilParticles(this);
         getServer().getPluginManager().registerEvents(this.oilParticles, this);
-        this.worldOils.installEntityPhysics(getClass().getClassLoader());
-        getServer().getPluginManager().registerEvents(this.worldOils, this);
         getServer().getPluginManager().registerEvents(new OilDispenser(this), this);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:world_oil"), (block, section) -> {
             Key bucket = section.getNonNullIdentifier("bucket");

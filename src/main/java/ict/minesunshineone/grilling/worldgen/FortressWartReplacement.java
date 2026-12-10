@@ -36,6 +36,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         volatile FortressWartRules.Box bounds;
         Observed(Rules rules){this.rules=rules;}
     }
+    private static final List<LoadingStage> DEPENDENCIES = List.of(LoadingStages.BLOCK);
     private final AddonPlugin plugin;
     private final long activation;
     private final LoadingStage stage=new LoadingStage("grilling fortress wart replacement");
@@ -57,7 +58,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
     @Override public Key type(){return Key.of("kaleidoscope_grilling:fortress_wart_replacement");}
     @Override public String[] sectionId(){return new String[]{type().asString()};}
     @Override public LoadingStage loadingStage(){return stage;}
-    @Override public List<LoadingStage> dependencies(){return List.of(LoadingStages.BLOCK);}
+    @Override public List<LoadingStage> dependencies(){return closed?List.of():DEPENDENCIES;}
     @Override public int count(){return pending==null?0:1;}
     @Override public void preProcess(){pending=null;failed=false;clearIdToPath();}
     @Override public void setErrorHandler(Consumer<ResourceException> handler){super.setErrorHandler(error->{failed=true;handler.accept(error);});}

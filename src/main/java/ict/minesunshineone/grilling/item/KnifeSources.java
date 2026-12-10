@@ -44,6 +44,7 @@ public final class KnifeSources extends RetainingSectionParser implements Listen
             var state=publisher.getExecutionState();return state==ScheduledTask.ExecutionState.IDLE||state==ScheduledTask.ExecutionState.RUNNING;
         }
     }
+    private static final List<LoadingStage> DEPENDENCIES = List.of(LoadingStages.ITEM);
     private final AddonPlugin plugin;
     private final long activation;
     private final LoadingStage stage=new LoadingStage("grilling knife ingredient sources");
@@ -61,7 +62,7 @@ public final class KnifeSources extends RetainingSectionParser implements Listen
     @Override public Key type(){return Key.of("kaleidoscope_grilling:knife_sources");}
     @Override public String[] sectionId(){return new String[]{type().asString()};}
     @Override public LoadingStage loadingStage(){return stage;}
-    @Override public List<LoadingStage> dependencies(){return List.of(LoadingStages.ITEM);}
+    @Override public List<LoadingStage> dependencies(){return closed?List.of():DEPENDENCIES;}
     @Override public int count(){return pending==null?0:1;}
     @Override public void preProcess(){pending=null;failed=false;clearIdToPath();}
     @Override public void setErrorHandler(Consumer<ResourceException> handler){super.setErrorHandler(error->{failed=true;handler.accept(error);});}

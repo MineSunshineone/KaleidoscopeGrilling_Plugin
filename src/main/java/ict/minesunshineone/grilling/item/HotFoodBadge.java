@@ -2,6 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.HotFoodBadgeModels;
+import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
@@ -77,6 +78,19 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
     private void report(Throwable error){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.SEVERE,"Item window projection failed; original items are retained",error);}
     @Override public void close(){
         List<HotFoodBadgeClock> retiring;synchronized(viewers){if(closed)return;closed=true;retiring=List.copyOf(viewers.values());retiring.forEach(clock->clock.active=false);viewers.clear();}items.unregisterGlobalNetworkItemProcessor(ID);
-        try{pack.close();}finally{var scheduler=Bukkit.getPluginManager().getPlugin("CraftEngine");for(var clock:retiring)if(clock.actor instanceof Player player){Runnable refresh=()->{if(player.isValid()&&Bukkit.isOwnedByCurrentRegion(player)&&canRefresh(player))player.updateInventory();};if(Bukkit.isOwnedByCurrentRegion(player))refresh.run();else if(scheduler!=null&&scheduler.isEnabled())try{player.getScheduler().run(scheduler,task->refresh.run(),null);}catch(org.bukkit.plugin.IllegalPluginAccessException ignored){/* CE stopping: future inventory packets contain the unchanged original data. */}}}
+        try {
+            this.pack.close();
+        } finally {
+            for (HotFoodBadgeClock clock : retiring) {
+                if (clock.actor instanceof Player player) {
+                    Runnable refresh = () -> {
+                        if (player.isValid() && Bukkit.isOwnedByCurrentRegion(player) && canRefresh(player)) {
+                            player.updateInventory();
+                        }
+                    };
+                    SafeScheduler.runOnEntityOrCraftEngine(player, refresh);
+                }
+            }
+        }
     }
 }

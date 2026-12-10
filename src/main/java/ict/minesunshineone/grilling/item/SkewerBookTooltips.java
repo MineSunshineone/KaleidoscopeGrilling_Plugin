@@ -5,6 +5,7 @@ import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
 import com.google.gson.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.kaleidoscope.util.Items;
+import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
@@ -106,13 +107,38 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
             context.setItem(context.item().copy().loreJson(json));return true;
         }catch(RuntimeException|LinkageError error){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Cannot project a skewer recipe tooltip; original item retained",error);return false;}
     }
-    public boolean refreshAnimatedSlots(org.bukkit.entity.Player player){
-        if(closed)return true;if(!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(player)||Bukkit.getPlayer(player.getUniqueId())!=player||!HotFoodBadge.canRefresh(player))return false;
-        long generation=plugin.contentGeneration();return NativeRecipeMenu.refresh(player,stack->{
-            if(stack.isEmpty()||stack.getType()!=org.bukkit.Material.PAPER||!Items.id(stack).equals(SkewerBookData.ID))return false;
-            try{var recorded=SkewerBookData.read(stack);return recorded!=null&&plugin.skewerEating().animatedRecipe(recorded);}
-            catch(RuntimeException|LinkageError invalid){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Cannot read an animated recipe book; original item retained",invalid);return false;}
-        },()->!closed&&plugin.isEnabled()&&generation==plugin.contentGeneration()&&!CraftEngine.instance().isReloading()&&Bukkit.isOwnedByCurrentRegion(player)&&Bukkit.getPlayer(player.getUniqueId())==player&&HotFoodBadge.canRefresh(player));
+    private boolean isRefreshValid(org.bukkit.entity.Player player, long generation) {
+        return !this.closed
+                && this.plugin.isEnabled()
+                && generation == this.plugin.contentGeneration()
+                && !CraftEngine.instance().isReloading()
+                && Bukkit.isOwnedByCurrentRegion(player)
+                && Bukkit.getPlayer(player.getUniqueId()) == player
+                && HotFoodBadge.canRefresh(player);
+    }
+
+    public boolean refreshAnimatedSlots(org.bukkit.entity.Player player) {
+        if (this.closed) {
+            return true;
+        }
+        long generation = this.plugin.contentGeneration();
+        if (!isRefreshValid(player, generation)) {
+            return false;
+        }
+        return NativeRecipeMenu.refresh(player, stack -> {
+            if (stack.isEmpty() || stack.getType() != org.bukkit.Material.PAPER || !Items.id(stack).equals(SkewerBookData.ID)) {
+                return false;
+            }
+            try {
+                ItemStack recorded = SkewerBookData.read(stack);
+                return recorded != null && this.plugin.skewerEating().animatedRecipe(recorded);
+            } catch (RuntimeException | LinkageError invalid) {
+                if (this.reported.compareAndSet(false, true)) {
+                    this.plugin.getLogger().log(java.util.logging.Level.WARNING, "Cannot read an animated recipe book; original item retained", invalid);
+                }
+                return false;
+            }
+        }, () -> isRefreshValid(player, generation));
     }
     @EventHandler(priority=EventPriority.MONITOR) public void reloaded(CraftEngineReloadEvent event){
         if(closed)return;var previous=rebuildTask;if(previous!=null)previous.cancel();long generation=plugin.contentGeneration();
@@ -122,7 +148,18 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
             try{rebuild();refresh(plugin);}catch(RuntimeException|LinkageError error){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Cannot rebuild recipe tooltip defaults; previous projection retained",error);}
         });
     }
-    private static void refresh(org.bukkit.plugin.Plugin owner){if(owner!=null&&owner.isEnabled())for(var player:Bukkit.getOnlinePlayers())try{player.getScheduler().run(owner,task->{if(owner.isEnabled()&&Bukkit.getPlayer(player.getUniqueId())==player)player.updateInventory();},null);}catch(org.bukkit.plugin.IllegalPluginAccessException stopped){ }}
+    private static void refresh(org.bukkit.plugin.Plugin owner) {
+        if (owner == null || !owner.isEnabled()) {
+            return;
+        }
+        for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
+            SafeScheduler.scheduleOnEntity(player, owner, () -> {
+                if (owner.isEnabled() && Bukkit.getPlayer(player.getUniqueId()) == player) {
+                    player.updateInventory();
+                }
+            });
+        }
+    }
     @Override public void close(){
         if(closed)return;closed=true;view=new View(Map.of(),Map.of());configuredIcons=Map.of();var task=rebuildTask;if(task!=null)task.cancel();HandlerList.unregisterAll(this);
         try{CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(KEY);}

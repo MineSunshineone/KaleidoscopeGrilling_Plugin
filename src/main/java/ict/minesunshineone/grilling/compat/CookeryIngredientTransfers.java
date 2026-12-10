@@ -63,10 +63,32 @@ public final class CookeryIngredientTransfers {
     private static List<Item> inputs(BlockEntityController value){return value instanceof PotController pot?pot.ingredients():((StockpotController)value).ingredients();}
     private static ApplianceType kind(BlockEntityController value){return value instanceof PotController?ApplianceType.POT:ApplianceType.STOCKPOT;}
     private static CompoundTag save(BlockEntityController value){var tag=new CompoundTag();value.saveCustomData(tag);return tag;}
-    private boolean live(Player actor,BlockEntityController value,long activation,long generation){
-        if(!plugin.isEnabled()||plugin.activation()!=activation||plugin.contentGeneration()!=generation||CraftEngine.instance().isReloading()||!Bukkit.isOwnedByCurrentRegion(actor)||!actor.isValid()||actor.isDead()||actor.getGameMode()==GameMode.SPECTATOR)return false;
-        var entity=value.blockEntity();if(entity.world==null||!entity.isValid()||entity.world.world().platformWorld()!=actor.getWorld())return false;
-        var pos=entity.pos;return Bukkit.isOwnedByCurrentRegion(actor.getWorld(),pos.x()>>4,pos.z()>>4)&&entity.world.getBlockEntityAtIfLoaded(pos,false)==entity&&entity.controller.get(value.getClass(),0)==value;
+    private boolean isPluginReady(long activation, long generation) {
+        return this.plugin.isEnabled()
+                && this.plugin.activation() == activation
+                && this.plugin.contentGeneration() == generation
+                && !CraftEngine.instance().isReloading();
+    }
+
+    private static boolean isActorActive(Player actor) {
+        return Bukkit.isOwnedByCurrentRegion(actor)
+                && actor.isValid()
+                && !actor.isDead()
+                && actor.getGameMode() != GameMode.SPECTATOR;
+    }
+
+    private boolean live(Player actor, BlockEntityController value, long activation, long generation) {
+        if (!isPluginReady(activation, generation) || !isActorActive(actor)) {
+            return false;
+        }
+        var entity = value.blockEntity();
+        if (entity.world == null || !entity.isValid() || entity.world.world().platformWorld() != actor.getWorld()) {
+            return false;
+        }
+        var pos = entity.pos;
+        return Bukkit.isOwnedByCurrentRegion(actor.getWorld(), pos.x() >> 4, pos.z() >> 4)
+                && entity.world.getBlockEntityAtIfLoaded(pos, false) == entity
+                && entity.controller.get(value.getClass(), 0) == value;
     }
     private static boolean accepts(BlockEntityController value,int count){
         if(inputs(value).size()+count>9)return false;
@@ -157,12 +179,39 @@ public final class CookeryIngredientTransfers {
             });
         }finally{BUSY.remove(value,frame);}
     }
-    private void afterTake(Player actor,InteractionHand hand,boolean hot,boolean pot,long activation){
-        Runnable feedback=()->{if(!plugin.isEnabled()||plugin.activation()!=activation||CraftEngine.instance().isReloading()||!Bukkit.isOwnedByCurrentRegion(actor)||!actor.isValid()||actor.isDead()||Bukkit.getPlayer(actor.getUniqueId())!=actor)return;
-            try{var user=BukkitAdaptor.adapt(actor);if(user==null)return;user.swingHand(hand);if(hot){double health=actor.getHealth()+actor.getAbsorptionAmount();user.damage(2,Key.of("minecraft:generic"),null);if(actor.getHealth()+actor.getAbsorptionAmount()<health)net.kaleidoscope.cookery.api.KaleidoscopeAdvancements.recordEvent(user,pot?"hurt_when_takeout_from_pot":"hurt_when_takeout_from_stockpot");}}
-            catch(RuntimeException failure){plugin.getLogger().log(java.util.logging.Level.FINE,"Vinegar takeout completed; feedback failed",failure);}
+    private boolean canApplyTakeFeedback(Player actor, long activation) {
+        return this.plugin.isEnabled()
+                && this.plugin.activation() == activation
+                && !CraftEngine.instance().isReloading()
+                && Bukkit.isOwnedByCurrentRegion(actor)
+                && actor.isValid()
+                && !actor.isDead()
+                && Bukkit.getPlayer(actor.getUniqueId()) == actor;
+    }
+
+    private void afterTake(Player actor, InteractionHand hand, boolean hot, boolean pot, long activation) {
+        Runnable feedback = () -> {
+            if (!canApplyTakeFeedback(actor, activation)) {
+                return;
+            }
+            try {
+                var user = BukkitAdaptor.adapt(actor);
+                if (user == null) {
+                    return;
+                }
+                user.swingHand(hand);
+                if (hot) {
+                    double health = actor.getHealth() + actor.getAbsorptionAmount();
+                    user.damage(2, Key.of("minecraft:generic"), null);
+                    if (actor.getHealth() + actor.getAbsorptionAmount() < health) {
+                        net.kaleidoscope.cookery.api.KaleidoscopeAdvancements.recordEvent(user, pot ? "hurt_when_takeout_from_pot" : "hurt_when_takeout_from_stockpot");
+                    }
+                }
+            } catch (RuntimeException failure) {
+                this.plugin.getLogger().log(java.util.logging.Level.FINE, "Vinegar takeout completed; feedback failed", failure);
+            }
         };
-        if(Bukkit.isOwnedByCurrentRegion(actor))feedback.run();else try{actor.getScheduler().run(plugin,task->feedback.run(),null);}catch(org.bukkit.plugin.IllegalPluginAccessException stopped){ }
+        SafeScheduler.runOnEntity(actor, this.plugin, feedback);
     }
     private void recover(Player actor,net.momirealms.craftengine.core.entity.player.Player user,BlockEntityController value,InteractionHand hand,Item last,long activation,long generation){
         if(!canTake(value)||last.count()!=1)return;

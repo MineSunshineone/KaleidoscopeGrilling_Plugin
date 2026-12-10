@@ -1,51 +1,70 @@
 package ict.minesunshineone.kaleidoscope.util;
 
-import java.lang.invoke.*;
+import io.papermc.paper.threadedregions.RegionizedWorldData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import org.bukkit.craftbukkit.block.CraftBlockState;
+
 import java.util.Map;
 import java.util.Objects;
 
 /** Preserve native capture records rather than submitting a second AIR proposal when undoing a tree. */
 public final class CapturedBlockWrite {
-    private static final Class<?> LEVEL;
-    private static final MethodHandle WORLD_DATA,CAPTURING,STATES,GET_STATE,GET_FLAGS,SET_STATE,SET_FLAGS;
-    static {
-        try {
-            var lookup=MethodHandles.publicLookup();LEVEL=Class.forName("net.minecraft.world.level.Level");
-            Class<?> data=Class.forName("io.papermc.paper.threadedregions.RegionizedWorldData"),record=Class.forName("org.bukkit.craftbukkit.block.CraftBlockState"),state=Class.forName("net.minecraft.world.level.block.state.BlockState");
-            WORLD_DATA=lookup.unreflect(LEVEL.getMethod("getCurrentWorldData")).asType(MethodType.methodType(Object.class,Object.class));
-            CAPTURING=lookup.unreflectGetter(data.getField("captureTreeGeneration")).asType(MethodType.methodType(boolean.class,Object.class));
-            STATES=lookup.unreflectGetter(data.getField("capturedBlockStates")).asType(MethodType.methodType(Object.class,Object.class));
-            GET_STATE=lookup.unreflect(record.getMethod("getHandle")).asType(MethodType.methodType(Object.class,Object.class));
-            GET_FLAGS=lookup.unreflect(record.getMethod("getFlags")).asType(MethodType.methodType(int.class,Object.class));
-            SET_STATE=lookup.unreflect(record.getMethod("setBlock",state)).asType(MethodType.methodType(void.class,Object.class,Object.class));
-            SET_FLAGS=lookup.unreflect(record.getMethod("setFlags",int.class)).asType(MethodType.methodType(void.class,Object.class,int.class));
-        } catch(ReflectiveOperationException error) {throw new ExceptionInInitializerError(error);}
-    }
-    private final Map<Object,Object> states;
-    private final Object pos,target,before,beforeState;
+    private final Map<Object, Object> states;
+    private final Object pos;
+    private final Object target;
+    private final Object before;
+    private final BlockState beforeState;
     private final int beforeFlags;
     private Object written;
     private int writtenFlags;
-    public CapturedBlockWrite(Map<Object,Object> states,Object pos,Object target) {
-        this.states=Objects.requireNonNull(states);this.pos=Objects.requireNonNull(pos);this.target=Objects.requireNonNull(target);
-        before=states.get(pos);beforeState=before==null?null:state(before);beforeFlags=before==null?0:flags(before);
+
+    public CapturedBlockWrite(Map<Object, Object> states, Object pos, Object target) {
+        this.states = Objects.requireNonNull(states);
+        this.pos = Objects.requireNonNull(pos);
+        this.target = Objects.requireNonNull(target);
+        this.before = states.get(pos);
+        this.beforeState = this.before == null ? null : ((CraftBlockState) this.before).getHandle();
+        this.beforeFlags = this.before == null ? 0 : ((CraftBlockState) this.before).getFlags();
     }
-    @SuppressWarnings("unchecked") public static Map<Object,Object> activeStates(Object level) {
-        if(!LEVEL.isInstance(level))return null;
-        try {Object data=WORLD_DATA.invokeExact(level);return (boolean)CAPTURING.invokeExact(data)?(Map<Object,Object>)(Object)STATES.invokeExact(data):null;}
-        catch(Throwable error){throw failure(error);}
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Map<Object, Object> activeStates(Object level) {
+        if (!(level instanceof Level nativeLevel)) {
+            return null;
+        }
+        RegionizedWorldData data = nativeLevel.getCurrentWorldData();
+        return data.captureTreeGeneration ? (Map) data.capturedBlockStates : null;
     }
-    public void capture() {written=states.get(pos);if(written!=null)writtenFlags=flags(written);}
-    public boolean matches() {return written!=null&&states.get(pos)==written&&state(written)==target&&flags(written)==writtenFlags;}
+
+    public void capture() {
+        this.written = this.states.get(this.pos);
+        if (this.written != null) {
+            this.writtenFlags = ((CraftBlockState) this.written).getFlags();
+        }
+    }
+
+    public boolean matches() {
+        return this.written != null
+                && this.states.get(this.pos) == this.written
+                && ((CraftBlockState) this.written).getHandle() == this.target
+                && ((CraftBlockState) this.written).getFlags() == this.writtenFlags;
+    }
+
     public void restore() {
-        if(!matches())return;
-        if(before==null){states.remove(pos,written);return;}
-        if(before==written) {
-            try {SET_STATE.invokeExact(before,beforeState);SET_FLAGS.invokeExact(before,beforeFlags);}
-            catch(Throwable error){throw failure(error);}
-        } else states.replace(pos,written,before);
+        if (!matches()) {
+            return;
+        }
+        if (this.before == null) {
+            this.states.remove(this.pos, this.written);
+            return;
+        }
+        if (this.before == this.written) {
+            CraftBlockState record = (CraftBlockState) this.before;
+            record.setBlock(this.beforeState);
+            record.setFlags(this.beforeFlags);
+        } else {
+            this.states.replace(this.pos, this.written, this.before);
+        }
     }
-    private static Object state(Object record){try{return (Object)GET_STATE.invokeExact(record);}catch(Throwable error){throw failure(error);}}
-    private static int flags(Object record){try{return (int)GET_FLAGS.invokeExact(record);}catch(Throwable error){throw failure(error);}}
-    private static RuntimeException failure(Throwable error){return error instanceof RuntimeException value?value:new IllegalStateException("Native block capture failed",error);}
 }

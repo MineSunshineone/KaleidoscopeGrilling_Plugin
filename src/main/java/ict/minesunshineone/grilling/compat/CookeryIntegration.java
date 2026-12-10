@@ -48,7 +48,7 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             potResult.setAccessible(true); stockpotResult.setAccessible(true); }
         catch (ReflectiveOperationException error) { throw new IllegalStateException("Kitchen result API has changed", error); }
     }
-    public void installHooks() { if (hooks == null) hooks = new CookeryHooks(); }
+    public void installHooks() { if (hooks == null) hooks = new CookeryHooks(plugin, this); }
     public Object captureChop(Object value){
         var controller=(ChoppingBoardController)value;var entity=controller.blockEntity();
         if(!plugin.isEnabled()||entity.world==null||!entity.isValid())return null;
@@ -120,6 +120,32 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         var entity = BukkitAdaptor.adapt(location.getWorld()).storageWorld().getBlockEntityAtIfLoaded(new BlockPos(location.getBlockX(), location.getBlockY(), location.getBlockZ()));
         return entity == null ? null : entity.controller.get(CookeryCompanionController.class, 0);
     }
+    private boolean isSeasonContextLive(
+            org.bukkit.entity.Player player,
+            Location location,
+            CookeryCompanionController controller,
+            BlockEntity entity,
+            net.momirealms.craftengine.core.block.ImmutableBlockState state,
+            GameMode mode,
+            long activation,
+            long generation
+    ) {
+        if (!this.plugin.isEnabled() || this.plugin.activation() != activation || this.plugin.contentGeneration() != generation) {
+            return false;
+        }
+        if (net.momirealms.craftengine.core.plugin.CraftEngine.instance().isReloading()
+                || !this.plugin.getConfig().getBoolean("hot-food.cookery-integration", true)) {
+            return false;
+        }
+        if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead() || player.getGameMode() != mode) {
+            return false;
+        }
+        return player.getWorld() == location.getWorld()
+                && controller(location) == controller
+                && entity.isValid()
+                && entity.blockState == state;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void season(CustomBlockInteractEvent event) {
         if (event.action() != CustomBlockInteractEvent.Action.RIGHT_CLICK || event.hand() != InteractionHand.MAIN_HAND) return;
@@ -132,11 +158,12 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         if (!plugin.getConfig().getBoolean("hot-food.cookery-integration", true)) {
             player.sendActionBar(net.kyori.adventure.text.Component.translatable("message.kaleidoscope_grilling.cookery_integration_disabled")); return;
         }
-        long activation=plugin.activation(),generation=plugin.contentGeneration();var entity=controller.blockEntity();var state=entity.blockState;var mode=player.getGameMode();
-        BooleanSupplier live=()->plugin.isEnabled()&&plugin.activation()==activation&&plugin.contentGeneration()==generation
-                &&!net.momirealms.craftengine.core.plugin.CraftEngine.instance().isReloading()&&Bukkit.isOwnedByCurrentRegion(player)
-                &&plugin.getConfig().getBoolean("hot-food.cookery-integration",true)&&player.isValid()&&!player.isDead()&&player.getGameMode()==mode
-                &&player.getWorld()==location.getWorld()&&controller(location)==controller&&entity.isValid()&&entity.blockState==state;
+        long activation = this.plugin.activation();
+        long generation = this.plugin.contentGeneration();
+        var entity = controller.blockEntity();
+        var state = entity.blockState;
+        var mode = player.getGameMode();
+        BooleanSupplier live = () -> isSeasonContextLive(player, location, controller, entity, state, mode, activation, generation);
         try {
             if(!live.getAsBoolean())return;
             var ingredients = SeasoningData.ingredients(held); if (ingredients.isEmpty()) return;

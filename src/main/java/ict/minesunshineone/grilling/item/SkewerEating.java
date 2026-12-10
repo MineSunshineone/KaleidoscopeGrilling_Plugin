@@ -6,6 +6,7 @@ import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.kaleidoscope.util.Items;
+import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -204,7 +205,7 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         if(state.task!=null)state.task.cancel();
         if(state.sound!=null)state.sound.close();
         Runnable restore=()->{var held=state.actor.getInventory().getItem(state.hand);if(state.hudShown&&Bukkit.getPluginManager().getPlugin(plugin.getName())==plugin&&plugin.skewerEating()==this&&!using.containsKey(actor.getUniqueId()))state.actor.sendActionBar(SkewerEatingHud.clearFrame());if(state.token.equals(token(held))){if(restoreClock&&active&&offset!=null&&state.actor.hasActiveItem())state.actor.setActiveItemRemainingTime(state.actor.getActiveItemRemainingTime()+offset);repair(held);}};
-        if(Bukkit.isOwnedByCurrentRegion(actor))restore.run();else{var owner=Bukkit.getPluginManager().getPlugin("CraftEngine");if(owner!=null&&owner.isEnabled())try{actor.getScheduler().run(owner,task->restore.run(),null);}catch(org.bukkit.plugin.IllegalPluginAccessException stopping){/* Persistent markers are repaired on the next enable if CE is already stopping. */}}
+        SafeScheduler.runOnEntityOrCraftEngine(actor, restore);
     }
     private void retired(Use state){synchronized(using){state.active=false;tokens.remove(state.token,state);if(using.remove(state.id,state)&&clock!=null)clock.remove(state.id);}if(state.task!=null)state.task.cancel();if(state.sound!=null)state.sound.close();}
     @Override public void close(){List<Use> retiring;synchronized(using){if(closed)return;closed=true;retiring=List.copyOf(using.values());}try{for(var state:retiring)stop(state.actor,true);}finally{trackedActors.clear();if(soundHooks!=null){soundHooks.close();soundHooks=null;}}}

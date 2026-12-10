@@ -1,141 +1,324 @@
 package ict.minesunshineone.grilling.worldgen;
 
+import ict.minesunshineone.kaleidoscope.util.BridgeBytecode;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
+import net.momirealms.craftengine.core.world.chunk.ChunkGenerationStage;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.*;
-import net.momirealms.craftengine.libraries.bytebuddy.asm.*;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
+import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
+import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
 import net.momirealms.craftengine.libraries.bytebuddy.description.method.MethodDescription;
 import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.*;
+import net.momirealms.craftengine.libraries.bytebuddy.dynamic.ClassFileLocator;
+import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.Implementation;
-import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.*;
+import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.ClassWriter;
+import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.MethodVisitor;
+import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
 import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
+
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
-import java.util.concurrent.atomic.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.*;
+
+import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
+import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
+import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /** Append the custom feature before the native decoration loop advances to the next step. */
 public final class NativePepperDecoration implements AutoCloseable {
-    static final String TARGET="net.minecraft.world.level.chunk.ChunkGenerator";
-    static final String CE_TARGET="net.momirealms.craftengine.bukkit.nms.v26_3.worldgen.InjectedCustomChunkGenerator";
-    static final String BRIDGE=PepperDecorationBridge.class.getName();
-    private final Field handler,step;
+    static final String TARGET = ChunkGenerator.class.getName();
+    static final String CE_TARGET = "net.momirealms.craftengine.bukkit.world.gen.InjectedCustomChunkGenerator";
+    static final String BRIDGE = PepperDecorationBridge.class.getName();
+
+    private final Field handler;
+    private final Field step;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
-    public NativePepperDecoration(ClassLoader pluginLoader,int stage,Consumer<Object[]> callback) {
+
+    public NativePepperDecoration(ClassLoader pluginLoader, int stage, Consumer<Object[]> callback) {
         try {
-            ClassLoader serverLoader=Class.forName(TARGET).getClassLoader();Class<?> bridge;
-            Class.forName(CE_TARGET,true,net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine.class.getClassLoader());
-            try {bridge=Class.forName(BRIDGE,false,serverLoader);}catch(ClassNotFoundException missing) {
-                var locator=ict.minesunshineone.kaleidoscope.util.BridgeBytecode.locator(pluginLoader);
-                bridge=new ByteBuddy().redefine(TypePool.Default.of(locator).describe(BRIDGE).resolve(),locator).make().load(serverLoader,ClassLoadingStrategy.Default.INJECTION).getLoaded();
+            ClassLoader serverLoader = ChunkGenerator.class.getClassLoader();
+            Class<?> ceTarget = Class.forName(CE_TARGET, true, BukkitCraftEngine.class.getClassLoader());
+            ceTarget.getDeclaredMethod("beginStage", Object.class, ChunkGenerationStage.class);
+            ceTarget.getDeclaredMethod("finishDecoration", Object.class, Object.class, Object.class, Runnable.class);
+            Class<?> bridge;
+            try {
+                bridge = Class.forName(BRIDGE, false, serverLoader);
+            } catch (ClassNotFoundException missing) {
+                ClassFileLocator locator = BridgeBytecode.locator(pluginLoader, serverLoader);
+                bridge = new ByteBuddy()
+                        .redefine(TypePool.Default.of(locator).describe(BRIDGE).resolve(), locator)
+                        .make()
+                        .load(serverLoader, ClassLoadingStrategy.Default.INJECTION)
+                        .getLoaded();
             }
-            bridge.getMethod("decorate",Object.class,Object.class,java.util.List.class,Object.class,Object.class,long.class,int.class);
-            bridge.getMethod("begin");bridge.getMethod("capture",Object.class);bridge.getMethod("end");
-            handler=bridge.getField("handler");step=bridge.getField("step");
-            if(handler.get(null)!=null)throw new IllegalStateException("A Grilling decoration callback is already installed");
-        } catch(ReflectiveOperationException error) {throw new IllegalStateException("Cannot inject pepper decoration bridge",error);}
-        Instrumentation agent;try {agent=ByteBuddyAgent.getInstrumentation();}catch(IllegalStateException absent){agent=ByteBuddyAgent.install();}instrumentation=agent;
-        var failure=new AtomicReference<Throwable>();Set<String> changed=ConcurrentHashMap.newKeySet();
-        transformer=new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-            .with(new AgentBuilder.Listener.Adapter(){
-                @Override public void onError(String name,ClassLoader loader,JavaModule module,boolean loaded,Throwable error){failure.compareAndSet(null,error);}
-                @Override public void onTransformation(TypeDescription type,ClassLoader loader,JavaModule module,boolean loaded,DynamicType dynamic){changed.add(type.getName());}
-            }).type(namedOneOf(TARGET,CE_TARGET)).transform((builder,type,loader,module,domain)->type.getName().equals(TARGET)?visitor(builder):captureVisitor(builder)).installOn(agent);
-        if(failure.get()!=null||!changed.containsAll(Set.of(TARGET,CE_TARGET))) {transformer.reset(agent,AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);throw new IllegalStateException("Native pepper decoration weaving failed: "+changed,failure.get());}
-        try {step.setInt(null,stage);handler.set(null,callback);}catch(IllegalAccessException error){transformer.reset(agent,AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);throw new IllegalStateException(error);}
-    }
-    static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder) {
-        return builder.visit(new AsmVisitorWrapper.ForDeclaredMethods().method(named("addVanillaDecorations").and(takesArguments(3)),new StageVisitor())
-                .writerFlags(ClassWriter.COMPUTE_MAXS|ClassWriter.COMPUTE_FRAMES));
-    }
-    static DynamicType.Builder<?> captureVisitor(DynamicType.Builder<?> builder) {
-        return builder.visit(Advice.to(CaptureAdvice.class).on(named("applyBiomeDecoration").and(takesArguments(3))))
-                .visit(new AsmVisitorWrapper.ForDeclaredMethods().method(named("applyBiomeDecoration").and(takesArguments(3)),new CaptureVisitor())
-                    .writerFlags(ClassWriter.COMPUTE_MAXS|ClassWriter.COMPUTE_FRAMES));
-    }
-    public static final class CaptureAdvice {
-        @Advice.OnMethodEnter public static void enter(){PepperDecorationBridge.begin();}
-        @Advice.OnMethodExit(onThrowable=Throwable.class) public static void exit(){PepperDecorationBridge.end();}
-    }
-    static final class CaptureVisitor implements AsmVisitorWrapper.ForDeclaredMethods.MethodVisitorWrapper {
-        @Override public MethodVisitor wrap(TypeDescription type,MethodDescription method,MethodVisitor visitor,Implementation.Context context,TypePool pool,int writerFlags,int readerFlags) {
-            return new MethodVisitor(Opcodes.ASM9,visitor){
-                int captures,featureStages;
-                @Override public void visitFieldInsn(int opcode,String owner,String name,String descriptor) {
-                    if(opcode==Opcodes.GETSTATIC&&owner.equals("net/momirealms/craftengine/core/world/chunk/ChunkGenerationStage")&&name.equals("FEATURE"))featureStages++;
-                    super.visitFieldInsn(opcode,owner,name,descriptor);
-                }
-                @Override public void visitMethodInsn(int opcode,String owner,String name,String descriptor,boolean isInterface) {
-                    super.visitMethodInsn(opcode,owner,name,descriptor,isInterface);
-                    if(owner.equals("net/momirealms/craftengine/bukkit/world/BukkitWorldManager")&&name.equals("handleChunkGenerate")) {
-                        if(!descriptor.endsWith(")Ljava/lang/Runnable;"))throw new IllegalStateException("CE generation capture signature changed");
-                        super.visitInsn(Opcodes.DUP);super.visitMethodInsn(Opcodes.INVOKESTATIC,BRIDGE.replace('.','/'),"capture","(Ljava/lang/Object;)V",false);captures++;
+            bridge.getMethod("decorate", Object.class, Object.class, List.class, Object.class, Object.class, long.class, int.class);
+            bridge.getMethod("begin");
+            bridge.getMethod("capture", Object.class);
+            bridge.getMethod("end");
+            this.handler = bridge.getField("handler");
+            this.step = bridge.getField("step");
+            if (this.handler.get(null) != null) {
+                throw new IllegalStateException("A Grilling decoration callback is already installed");
+            }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot inject pepper decoration bridge", error);
+        }
+        Instrumentation agent;
+        try {
+            agent = ByteBuddyAgent.getInstrumentation();
+        } catch (IllegalStateException absent) {
+            agent = ByteBuddyAgent.install();
+        }
+        this.instrumentation = agent;
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Set<String> changed = ConcurrentHashMap.newKeySet();
+        this.transformer = new AgentBuilder.Default()
+                .disableClassFormatChanges()
+                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
+                .with(new AgentBuilder.Listener.Adapter() {
+                    @Override
+                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
+                        failure.compareAndSet(null, error);
                     }
-                }
-                @Override public void visitEnd(){if(captures!=1||featureStages!=1)throw new IllegalStateException("CE feature capture layout changed: "+captures+"/"+featureStages);super.visitEnd();}
-            };
+
+                    @Override
+                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
+                        changed.add(type.getName());
+                    }
+                })
+                .type(namedOneOf(TARGET, CE_TARGET))
+                .transform((builder, type, loader, module, domain) -> type.getName().equals(TARGET) ? visitor(builder) : captureVisitor(builder))
+                .installOn(agent);
+        if (failure.get() != null || !changed.containsAll(Set.of(TARGET, CE_TARGET))) {
+            this.transformer.reset(agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            throw new IllegalStateException("Native pepper decoration weaving failed: " + changed, failure.get());
+        }
+        try {
+            this.step.setInt(null, stage);
+            this.handler.set(null, callback);
+        } catch (IllegalAccessException error) {
+            this.transformer.reset(agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            throw new IllegalStateException(error);
         }
     }
+
+    static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder) {
+        return builder
+                .visit(Advice.to(ApplyDecorationErrorAdvice.class).on(named("applyBiomeDecoration").and(takesArguments(3))))
+                .visit(new AsmVisitorWrapper.ForDeclaredMethods()
+                        .method(named("addVanillaDecorations").and(takesArguments(3)), new StageVisitor())
+                        .writerFlags(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES));
+    }
+
+    static DynamicType.Builder<?> captureVisitor(DynamicType.Builder<?> builder) {
+        return builder
+                .visit(Advice.to(BeginStageAdvice.class).on(named("beginStage").and(takesArguments(2))))
+                .visit(Advice.to(FinishDecorationAdvice.class).on(named("finishDecoration").and(takesArguments(4))));
+    }
+
+    public static final class BeginStageAdvice {
+        @Advice.OnMethodExit
+        public static void exit(@Advice.Argument(1) Object stage, @Advice.Return Object save) {
+            if (stage != null && "FEATURE".equals(stage.toString())) {
+                PepperDecorationBridge.begin();
+                PepperDecorationBridge.capture(save);
+            }
+        }
+    }
+
+    public static final class FinishDecorationAdvice {
+        @Advice.OnMethodEnter
+        public static void enter() {
+            PepperDecorationBridge.end();
+        }
+    }
+
+    public static final class ApplyDecorationErrorAdvice {
+        @Advice.OnMethodExit(onThrowable = Throwable.class)
+        public static void exit(@Advice.Thrown Throwable thrown) {
+            if (thrown != null) {
+                PepperDecorationBridge.end();
+            }
+        }
+    }
+
     static final class StageVisitor implements AsmVisitorWrapper.ForDeclaredMethods.MethodVisitorWrapper {
-        @Override public MethodVisitor wrap(TypeDescription type,MethodDescription method,MethodVisitor visitor,Implementation.Context context,TypePool pool,int writerFlags,int readerFlags) {
-            if(!method.getParameters().get(0).getType().asErasure().getName().equals("net.minecraft.world.level.WorldGenLevel"))throw new IllegalStateException("Unexpected decoration world parameter");
-            return new MethodVisitor(Opcodes.ASM9,visitor) {
-                int origin=-1,features=-1,random=-1,placer=-1,seed=-1,stage=-1,lastVar=-1,lastOpcode=-1,hooks,seedCalls,featureFields,originCalls,randomConstructors,placerConstructors;
-                boolean originStore,seedStore,featureCast,featuresStore,randomStore,placerStore;
-                @Override public void visitFieldInsn(int opcode,String owner,String name,String descriptor) {
-                    if(opcode==Opcodes.GETFIELD && owner.equals(TARGET.replace('.','/')) && name.equals("featuresPerStep") && descriptor.equals("Ljava/util/function/Supplier;")){featureCast=true;featureFields++;}
-                    super.visitFieldInsn(opcode,owner,name,descriptor);
+        @Override
+        public MethodVisitor wrap(
+                TypeDescription type,
+                MethodDescription method,
+                MethodVisitor visitor,
+                Implementation.Context context,
+                TypePool pool,
+                int writerFlags,
+                int readerFlags
+        ) {
+            if (!method.getParameters().get(0).getType().asErasure().getName().equals("net.minecraft.world.level.WorldGenLevel")) {
+                throw new IllegalStateException("Unexpected decoration world parameter");
+            }
+            return new MethodVisitor(Opcodes.ASM9, visitor) {
+                int origin = -1;
+                int features = -1;
+                int random = -1;
+                int placer = -1;
+                int seed = -1;
+                int stage = -1;
+                int lastVar = -1;
+                int lastOpcode = -1;
+                int hooks;
+                int seedCalls;
+                int featureFields;
+                int originCalls;
+                int randomConstructors;
+                int placerConstructors;
+                boolean originStore;
+                boolean seedStore;
+                boolean featureCast;
+                boolean featuresStore;
+                boolean randomStore;
+                boolean placerStore;
+
+                @Override
+                public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
+                    if (opcode == Opcodes.GETFIELD
+                            && owner.equals(TARGET.replace('.', '/'))
+                            && name.equals("featuresPerStep")
+                            && descriptor.equals("Ljava/util/function/Supplier;")) {
+                        this.featureCast = true;
+                        this.featureFields++;
+                    }
+                    super.visitFieldInsn(opcode, owner, name, descriptor);
                 }
-                @Override public void visitTypeInsn(int opcode,String type) {
-                    if(featureCast && opcode==Opcodes.CHECKCAST && type.equals("java/util/List")){featuresStore=true;featureCast=false;}
-                    super.visitTypeInsn(opcode,type);
+
+                @Override
+                public void visitTypeInsn(int opcode, String type) {
+                    if (this.featureCast && opcode == Opcodes.CHECKCAST && type.equals("java/util/List")) {
+                        this.featuresStore = true;
+                        this.featureCast = false;
+                    }
+                    super.visitTypeInsn(opcode, type);
                 }
-                @Override public void visitVarInsn(int opcode,int variable) {
-                    if(originStore && opcode==Opcodes.ASTORE){origin=variable;originStore=false;}
-                    if(seedStore && opcode==Opcodes.LSTORE){seed=variable;seedStore=false;}
-                    if(featuresStore && opcode==Opcodes.ASTORE){features=variable;featuresStore=false;}
-                    if(randomStore && opcode==Opcodes.ASTORE){random=variable;randomStore=false;}
-                    if(placerStore && opcode==Opcodes.ASTORE){placer=variable;placerStore=false;}
-                    lastVar=variable;lastOpcode=opcode;super.visitVarInsn(opcode,variable);
+
+                @Override
+                public void visitVarInsn(int opcode, int variable) {
+                    if (this.originStore && opcode == Opcodes.ASTORE) {
+                        this.origin = variable;
+                        this.originStore = false;
+                    }
+                    if (this.seedStore && opcode == Opcodes.LSTORE) {
+                        this.seed = variable;
+                        this.seedStore = false;
+                    }
+                    if (this.featuresStore && opcode == Opcodes.ASTORE) {
+                        this.features = variable;
+                        this.featuresStore = false;
+                    }
+                    if (this.randomStore && opcode == Opcodes.ASTORE) {
+                        this.random = variable;
+                        this.randomStore = false;
+                    }
+                    if (this.placerStore && opcode == Opcodes.ASTORE) {
+                        this.placer = variable;
+                        this.placerStore = false;
+                    }
+                    this.lastVar = variable;
+                    this.lastOpcode = opcode;
+                    super.visitVarInsn(opcode, variable);
                 }
-                @Override public void visitMethodInsn(int opcode,String owner,String name,String descriptor,boolean isInterface) {
-                    if(owner.equals("net/minecraft/core/SectionPos") && name.equals("origin") && descriptor.equals("()Lnet/minecraft/core/BlockPos;")){originStore=true;originCalls++;}
-                    if(owner.equals("net/minecraft/world/level/levelgen/WorldgenRandom")) {
-                        if(name.equals("<init>") && descriptor.equals("(Lnet/minecraft/util/RandomSource;)V")){randomStore=true;randomConstructors++;}
-                        if(name.equals("setDecorationSeed") && descriptor.equals("(JII)J") && seed<0)seedStore=true;
-                        if(name.equals("setFeatureSeed") && descriptor.equals("(JII)V")) {
-                            if(lastOpcode!=Opcodes.ILOAD || stage>=0 && stage!=lastVar)throw new IllegalStateException("Decoration step local changed");
-                            stage=lastVar;seedCalls++;
+
+                @Override
+                public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
+                    if (owner.equals("net/minecraft/core/SectionPos")
+                            && name.equals("origin")
+                            && descriptor.equals("()Lnet/minecraft/core/BlockPos;")) {
+                        this.originStore = true;
+                        this.originCalls++;
+                    }
+                    if (owner.equals("net/minecraft/world/level/levelgen/WorldgenRandom")) {
+                        if (name.equals("<init>") && descriptor.equals("(Lnet/minecraft/util/RandomSource;)V")) {
+                            this.randomStore = true;
+                            this.randomConstructors++;
+                        }
+                        if (name.equals("setDecorationSeed") && descriptor.equals("(JII)J") && this.seed < 0) {
+                            this.seedStore = true;
+                        }
+                        if (name.equals("setFeatureSeed") && descriptor.equals("(JII)V")) {
+                            if (this.lastOpcode != Opcodes.ILOAD || (this.stage >= 0 && this.stage != this.lastVar)) {
+                                throw new IllegalStateException("Decoration step local changed");
+                            }
+                            this.stage = this.lastVar;
+                            this.seedCalls++;
                         }
                     }
-                    if(owner.equals("net/minecraft/world/level/levelgen/placement/FeaturePlacer") && name.equals("<init>") && descriptor.equals("(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;)V")){placerStore=true;placerConstructors++;}
-                    super.visitMethodInsn(opcode,owner,name,descriptor,isInterface);
-                }
-                @Override public void visitIincInsn(int variable,int increment) {
-                    if(variable==stage) {
-                        if(increment!=1||origin<0||features<0||seed<0||random<0||placer<0)throw new IllegalStateException("Native decoration loop layout changed");
-                        super.visitVarInsn(Opcodes.ALOAD,1);super.visitVarInsn(Opcodes.ALOAD,origin);super.visitVarInsn(Opcodes.ALOAD,features);
-                        super.visitVarInsn(Opcodes.ALOAD,random);super.visitVarInsn(Opcodes.ALOAD,placer);super.visitVarInsn(Opcodes.LLOAD,seed);super.visitVarInsn(Opcodes.ILOAD,stage);
-                        super.visitMethodInsn(Opcodes.INVOKESTATIC,BRIDGE.replace('.','/'),"decorate","(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;JI)V",false);hooks++;
+                    if (owner.equals("net/minecraft/world/level/levelgen/placement/FeaturePlacer")
+                            && name.equals("<init>")
+                            && descriptor.equals("(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;)V")) {
+                        this.placerStore = true;
+                        this.placerConstructors++;
                     }
-                    super.visitIincInsn(variable,increment);
+                    super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
                 }
-                @Override public void visitEnd() {
-                    if(hooks!=1||seedCalls!=2||featureFields!=1||originCalls!=1||randomConstructors!=1||placerConstructors!=1)throw new IllegalStateException("Unexpected native decoration layout: "+hooks+"/"+seedCalls+"/"+featureFields+"/"+originCalls+"/"+randomConstructors+"/"+placerConstructors);
+
+                @Override
+                public void visitIincInsn(int variable, int increment) {
+                    if (variable == this.stage) {
+                        if (increment != 1 || this.origin < 0 || this.features < 0 || this.seed < 0 || this.random < 0 || this.placer < 0) {
+                            throw new IllegalStateException("Native decoration loop layout changed");
+                        }
+                        super.visitVarInsn(Opcodes.ALOAD, 1);
+                        super.visitVarInsn(Opcodes.ALOAD, this.origin);
+                        super.visitVarInsn(Opcodes.ALOAD, this.features);
+                        super.visitVarInsn(Opcodes.ALOAD, this.random);
+                        super.visitVarInsn(Opcodes.ALOAD, this.placer);
+                        super.visitVarInsn(Opcodes.LLOAD, this.seed);
+                        super.visitVarInsn(Opcodes.ILOAD, this.stage);
+                        super.visitMethodInsn(
+                                Opcodes.INVOKESTATIC,
+                                BRIDGE.replace('.', '/'),
+                                "decorate",
+                                "(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;JI)V",
+                                false
+                        );
+                        this.hooks++;
+                    }
+                    super.visitIincInsn(variable, increment);
+                }
+
+                @Override
+                public void visitEnd() {
+                    if (this.hooks != 1 || this.seedCalls != 2 || this.featureFields != 1
+                            || this.originCalls != 1 || this.randomConstructors != 1 || this.placerConstructors != 1) {
+                        throw new IllegalStateException("Unexpected native decoration layout: "
+                                + this.hooks + "/" + this.seedCalls + "/" + this.featureFields + "/"
+                                + this.originCalls + "/" + this.randomConstructors + "/" + this.placerConstructors);
+                    }
                     super.visitEnd();
                 }
             };
         }
     }
-    @Override public void close() {
-        try {handler.set(null,null);step.setInt(null,-1);}catch(IllegalAccessException error){throw new IllegalStateException(error);}
-        if(!transformer.reset(instrumentation,AgentBuilder.RedefinitionStrategy.RETRANSFORMATION))throw new IllegalStateException("Cannot restore native pepper decoration hook");
+
+    @Override
+    public void close() {
+        try {
+            this.handler.set(null, null);
+            this.step.setInt(null, -1);
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException(error);
+        }
+        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
+            throw new IllegalStateException("Cannot restore native pepper decoration hook");
+        }
     }
 }

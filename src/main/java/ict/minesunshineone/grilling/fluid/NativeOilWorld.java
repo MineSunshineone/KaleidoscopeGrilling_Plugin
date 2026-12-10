@@ -94,7 +94,7 @@ public final class NativeOilWorld implements Listener,AutoCloseable {
             }
             for(var entry:prepared.entrySet()){
                 var pair=pairs.get(entry.getKey());Object bucketStack=buckets.get(entry.getKey());
-                Object nativeItem=Class.forName("net.minecraft.world.item.ItemStack").getMethod("getItem").invoke(bucketStack);
+                Object nativeItem=((net.minecraft.world.item.ItemStack)bucketStack).getItem();
                 caches.add(new NativeOilBlockStates(pair,nativeItem,entry.getValue()));
             }
             if(physics!=null)physics.bindPathStates(prepared.values().stream().flatMap(Arrays::stream).toList());

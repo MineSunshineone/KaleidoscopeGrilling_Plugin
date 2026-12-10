@@ -1,46 +1,100 @@
 package ict.minesunshineone.grilling.item;
 
-import java.lang.invoke.*;
-import java.util.List;
-import java.util.function.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerSynchronizer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Items;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+
 /** Re-send only projected slots through vanilla's synchronizer/state counter, without inventory writes. */
 final class NativeRecipeMenu {
-    private static final MethodHandle HANDLE,MENU,SLOTS,SYNC,STACK,CARRIED,SEND_SLOT,SEND_CARRIED,ITEM,MIRROR;
-    private static final Object PAPER;
-    static{try{
-        var lookup=MethodHandles.lookup();Class<?> craft=Class.forName("org.bukkit.craftbukkit.entity.CraftPlayer"),player=Class.forName("net.minecraft.server.level.ServerPlayer"),menu=Class.forName("net.minecraft.world.inventory.AbstractContainerMenu"),slot=Class.forName("net.minecraft.world.inventory.Slot"),stack=Class.forName("net.minecraft.world.item.ItemStack"),sync=Class.forName("net.minecraft.world.inventory.ContainerSynchronizer");
-        HANDLE=lookup.unreflect(craft.getMethod("getHandle")).asType(MethodType.methodType(Object.class,Object.class));
-        MENU=lookup.unreflectGetter(player.getField("containerMenu")).asType(MethodType.methodType(Object.class,Object.class));
-        SLOTS=lookup.unreflectGetter(menu.getField("slots")).asType(MethodType.methodType(List.class,Object.class));
-        var synchronizer=menu.getDeclaredField("synchronizer");synchronizer.setAccessible(true);SYNC=lookup.unreflectGetter(synchronizer).asType(MethodType.methodType(Object.class,Object.class));
-        STACK=lookup.unreflect(slot.getMethod("getItem")).asType(MethodType.methodType(Object.class,Object.class));
-        ITEM=lookup.unreflect(stack.getMethod("getItem")).asType(MethodType.methodType(Object.class,Object.class));PAPER=Class.forName("net.minecraft.world.item.Items").getField("PAPER").get(null);
-        MIRROR=lookup.unreflect(Class.forName("org.bukkit.craftbukkit.inventory.CraftItemStack").getMethod("asBukkitMirror",stack)).asType(MethodType.methodType(ItemStack.class,Object.class));
-        CARRIED=lookup.unreflect(menu.getMethod("getCarried")).asType(MethodType.methodType(Object.class,Object.class));
-        SEND_SLOT=lookup.unreflect(sync.getMethod("sendSlotChange",menu,int.class,stack)).asType(MethodType.methodType(void.class,Object.class,Object.class,int.class,Object.class));
-        SEND_CARRIED=lookup.unreflect(sync.getMethod("sendCarriedChange",menu,stack)).asType(MethodType.methodType(void.class,Object.class,Object.class,Object.class));
-    }catch(ReflectiveOperationException error){throw new IllegalStateException("Unsupported native recipe menu synchronizer",error);}}
-    private NativeRecipeMenu(){ }
-    static void verify(){ }
-    static boolean refresh(Player viewer,Predicate<ItemStack> animated,BooleanSupplier active){
-        try{if(!active.getAsBoolean())return false;Object actor=HANDLE.invokeExact((Object)viewer),menu=MENU.invokeExact(actor);return refresh(menu,animated,()->{
-            try{return active.getAsBoolean()&&(Object)HANDLE.invokeExact((Object)viewer)==actor&&(Object)MENU.invokeExact(actor)==menu;}catch(Throwable error){throw failure(error);}
-        });}catch(Throwable error){throw failure(error);}
+    private static final MethodHandle SYNC;
+
+    static {
+        try {
+            Field synchronizer = AbstractContainerMenu.class.getDeclaredField("synchronizer");
+            synchronizer.setAccessible(true);
+            SYNC = MethodHandles.lookup()
+                    .unreflectGetter(synchronizer)
+                    .asType(MethodType.methodType(ContainerSynchronizer.class, AbstractContainerMenu.class));
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Unsupported native recipe menu synchronizer", error);
+        }
     }
-    static boolean refresh(Object menu,Predicate<ItemStack> animated,BooleanSupplier current){
-        try{
-            if(!current.getAsBoolean())return false;Object sync=SYNC.invokeExact(menu);if(sync==null)return false;List<?> slots=(List<?>)SLOTS.invokeExact(menu);
-            for(int index=0;index<slots.size();index++){
-                if(!current.getAsBoolean())return false;Object stack=STACK.invokeExact(slots.get(index));
-                if((Object)ITEM.invokeExact(stack)==PAPER&&animated.test((ItemStack)MIRROR.invokeExact(stack))){if(!current.getAsBoolean())return false;SEND_SLOT.invokeExact(sync,menu,index,stack);}
+
+    private NativeRecipeMenu() {
+    }
+
+    static void verify() {
+    }
+
+    static boolean refresh(Player viewer, Predicate<ItemStack> animated, BooleanSupplier active) {
+        if (!active.getAsBoolean()) {
+            return false;
+        }
+        CraftPlayer craft = (CraftPlayer) viewer;
+        ServerPlayer actor = craft.getHandle();
+        AbstractContainerMenu menu = actor.containerMenu;
+        return refresh(menu, animated, () -> active.getAsBoolean() && craft.getHandle() == actor && actor.containerMenu == menu);
+    }
+
+    static boolean refresh(Object rawMenu, Predicate<ItemStack> animated, BooleanSupplier current) {
+        try {
+            if (!current.getAsBoolean()) {
+                return false;
             }
-            if(!current.getAsBoolean())return false;Object carried=CARRIED.invokeExact(menu);
-            if((Object)ITEM.invokeExact(carried)==PAPER&&animated.test((ItemStack)MIRROR.invokeExact(carried))){if(!current.getAsBoolean())return false;SEND_CARRIED.invokeExact(sync,menu,carried);}
+            AbstractContainerMenu menu = (AbstractContainerMenu) rawMenu;
+            ContainerSynchronizer sync = (ContainerSynchronizer) SYNC.invokeExact(menu);
+            if (sync == null) {
+                return false;
+            }
+            List<Slot> slots = menu.slots;
+            for (int index = 0; index < slots.size(); index++) {
+                if (!current.getAsBoolean()) {
+                    return false;
+                }
+                net.minecraft.world.item.ItemStack stack = slots.get(index).getItem();
+                if (stack.getItem() == Items.PAPER && animated.test(CraftItemStack.asBukkitMirror(stack))) {
+                    if (!current.getAsBoolean()) {
+                        return false;
+                    }
+                    sync.sendSlotChange(menu, index, stack);
+                }
+            }
+            if (!current.getAsBoolean()) {
+                return false;
+            }
+            net.minecraft.world.item.ItemStack carried = menu.getCarried();
+            if (carried.getItem() == Items.PAPER && animated.test(CraftItemStack.asBukkitMirror(carried))) {
+                if (!current.getAsBoolean()) {
+                    return false;
+                }
+                sync.sendCarriedChange(menu, carried);
+            }
             return current.getAsBoolean();
-        }catch(Throwable error){throw failure(error);}
+        } catch (Throwable error) {
+            throw failure(error);
+        }
     }
-    private static RuntimeException failure(Throwable error){if(error instanceof Error fatal)throw fatal;return error instanceof RuntimeException runtime?runtime:new IllegalStateException("Cannot refresh animated recipe slots",error);}
+
+    private static RuntimeException failure(Throwable error) {
+        if (error instanceof Error fatal) {
+            throw fatal;
+        }
+        return error instanceof RuntimeException runtime
+                ? runtime
+                : new IllegalStateException("Cannot refresh animated recipe slots", error);
+    }
 }

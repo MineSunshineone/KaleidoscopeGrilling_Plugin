@@ -10,12 +10,31 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
 
 /** Start-side snapshots survive native stop during completion; only an actual native finish commits. */
 public final class HotFoodConsumption implements Listener, AutoCloseable {
+    private record ProviderAccess(MethodHandle effectDurations, MethodHandle boostNewEffects) { }
+    private static final ClassValue<ProviderAccess> PROVIDER_CACHE = new ClassValue<>() {
+        @Override
+        protected ProviderAccess computeValue(Class<?> type) {
+            return new ProviderAccess(findProvider(type, "ictEffectDurations"), findProvider(type, "ictBoostNewEffects"));
+        }
+    };
+    private static MethodHandle findProvider(Class<?> type, String name) {
+        try {
+            return MethodHandles.publicLookup().unreflect(type.getMethod(name)).asType(MethodType.methodType(Object.class, Object.class));
+        } catch (NoSuchMethodException unrelated) {
+            return null;
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot bind " + name + " in " + type.getName(), error);
+        }
+    }
     private record Before(Map<String, Integer> vanilla, Map<String, Integer> custom, Float saturation) { }
     private static final class Frame {
         final LivingEntity actor; final Before before; int nativeDepth; ItemStack food;
@@ -29,7 +48,7 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
     private HotFoodUseBridge bridge;
     private volatile boolean closed;
     public HotFoodConsumption(KaleidoscopeGrillingPlugin plugin, BiConsumer<LivingEntity, ItemStack> effects) { this.plugin = plugin; this.effects = effects; }
-    public void install() { bridge = new HotFoodUseBridge();plugin.skewerEating().bindClock(bridge.clock());plugin.skewerEating().installSounds(); Bukkit.getPluginManager().registerEvents(this, plugin); }
+    public void install() { bridge = new HotFoodUseBridge(this::handle);plugin.skewerEating().bindClock(bridge.clock());plugin.skewerEating().installSounds(); Bukkit.getPluginManager().registerEvents(this, plugin); }
     private Frame frame(LivingEntity actor) { for (Frame value : completing.get()) if (value.actor == actor) return value; return null; }
     private boolean refreshingSettledSkewer(LivingEntity actor, boolean force, boolean wasUsing) {
         // LivingEntity.completeUsingItem calls startUsingItem(hand, true) on the item it is
@@ -107,19 +126,37 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
         Map<String, Integer> vanilla = new HashMap<>();
         for (var effect : actor.getActivePotionEffects()) vanilla.put(effect.getType().getKey().asString(), effect.getDuration());
         Map<String, Integer> custom = new HashMap<>();
-        for (var provider : providers("ictEffectDurations")) {
-            @SuppressWarnings("unchecked") var snapshot = (Function<LivingEntity, Map<String, Integer>>) provider;
+        for (Object provider : providers(true)) {
+            @SuppressWarnings("unchecked") Function<LivingEntity, Map<String, Integer>> snapshot = (Function<LivingEntity, Map<String, Integer>>) provider;
             custom.putAll(snapshot.apply(actor));
         }
         return new Before(Map.copyOf(vanilla), Map.copyOf(custom), actor instanceof Player player ? player.getSaturation() : null);
     }
-    private List<Object> providers(String method) {
+    private List<Object> providers(boolean durations) {
         List<Object> found = new ArrayList<>();
-        for (var addon : Bukkit.getPluginManager().getPlugins()) {
-            if (!addon.isEnabled() || !addon.getName().startsWith("Kaleidoscope")) continue;
-            try { Object provider = addon.getClass().getMethod(method).invoke(addon); if (provider != null) found.add(provider); }
-            catch (NoSuchMethodException unrelated) { }
-            catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot query food effects from " + addon.getName(), error); }
+        for (org.bukkit.plugin.Plugin addon : Bukkit.getPluginManager().getPlugins()) {
+            if (!addon.isEnabled() || !addon.getName().startsWith("Kaleidoscope")) {
+                continue;
+            }
+            ProviderAccess access = PROVIDER_CACHE.get(addon.getClass());
+            MethodHandle handle = durations ? access.effectDurations : access.boostNewEffects;
+            if (handle == null) {
+                continue;
+            }
+            try {
+                Object provider = handle.invokeExact((Object) addon);
+                if (provider != null) {
+                    found.add(provider);
+                }
+            } catch (Throwable error) {
+                if (error instanceof Error fatal) {
+                    throw fatal;
+                }
+                if (error instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw new IllegalStateException("Cannot query food effects from " + addon.getName(), error);
+            }
         }
         return found;
     }
@@ -140,8 +177,8 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
                 actor.removePotionEffect(effect.getType());
                 actor.addPotionEffect(new PotionEffect(effect.getType(), duration, effect.getAmplifier(), effect.isAmbient(), effect.hasParticles(), effect.hasIcon()));
             }
-            for (Object provider : providers("ictBoostNewEffects")) {
-                @SuppressWarnings("unchecked") var boost = (BiConsumer<LivingEntity, Map<String, Integer>>) provider; boost.accept(actor, before.custom);
+            for (Object provider : providers(false)) {
+                @SuppressWarnings("unchecked") BiConsumer<LivingEntity, Map<String, Integer>> boost = (BiConsumer<LivingEntity, Map<String, Integer>>) provider; boost.accept(actor, before.custom);
             }
             if (before.saturation != null && actor instanceof Player player) player.setSaturation(HotFoodRules.saturation(before.saturation, player.getSaturation(), player.getFoodLevel(),
                     plugin.getConfig().getInt("hot-food.saturation-percent", 125)));

@@ -185,7 +185,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin implements jav
             if(guards>0)getLogger().info("Protected "+guards+" Java-backed consumables with CE provider guards; original files backed up.");
         } catch (java.io.IOException error) { throw new IllegalStateException("Cannot migrate Grilling configuration; original files or backups preserved", error); }
         if(!getServer().getWorlds().isEmpty())throw new IllegalStateException("Native oil registration requires a cold server start before worlds load");
-        try{worldOils=new ict.minesunshineone.grilling.fluid.NativeOilWorld(ict.minesunshineone.grilling.fluid.NativeOilRegistry.register(Class.forName("net.minecraft.world.level.material.Fluid").getClassLoader()));}
+        try{worldOils=new ict.minesunshineone.grilling.fluid.NativeOilWorld(ict.minesunshineone.grilling.fluid.NativeOilRegistry.register(net.minecraft.world.level.material.Fluid.class.getClassLoader()));}
         catch(ReflectiveOperationException error){throw new IllegalStateException("Cannot register native world oils",error);}
         if (getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null) {
             // Attach before CE can deserialize kitchen blocks, so supplemental saved data is never discarded.
@@ -294,7 +294,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin implements jav
         grillActions=new ict.minesunshineone.grilling.item.GrillActions(this);
         hotFoodStorage = new HotFoodMaintenance(this); hotFoodStorage.install();
         plateEating = new SkewerPlateEating(this, hotFood);itemFinish=new ict.minesunshineone.grilling.item.GrillingItemFinishBridge();
-        bookRemainders=new ict.minesunshineone.grilling.recipe.NativeSkewerBookRemainder();
+        bookRemainders=new ict.minesunshineone.grilling.recipe.NativeSkewerBookRemainder(bookRemainderHandler);
         var plateListener = new SkewerPlateListener(this); getServer().getPluginManager().registerEvents(plateListener, this);
         for (var player : getServer().getOnlinePlayers()) player.getScheduler().run(this, task -> plateListener.hydrate(player), null);
         if (getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")) {

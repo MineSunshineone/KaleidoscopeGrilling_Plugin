@@ -1,43 +1,122 @@
 package ict.minesunshineone.grilling.fluid;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import org.bukkit.Bukkit;
+
 import java.lang.invoke.MethodHandle;
-import java.util.*;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Server-loader helper; selects source item buoyancy without altering canonical fluid classification. */
 public final class NativeOilItemBridge {
-    public static volatile AtomicBoolean active=new AtomicBoolean(),failed=new AtomicBoolean();
-    public static volatile Map<Object,Object> groups=Map.of();
-    public static volatile Set<Object> oils=Set.of();
-    public static MethodHandle interaction,trackers,height,fluidType,buoyancy,box,world,newPos,setPos,getFluid,fluidHeight,fluidHolder,loaded,owned;
-    public static MethodHandle[] bounds;
-    private NativeOilItemBridge(){ }
-    private static Object group(Object holder){Object value=groups.get(holder);return value==null?holder:value;}
-    public static boolean move(Object actor){
-        if(!active.get())return false;
-        try{
-            Object scan=interaction.invokeExact(actor);var values=(Iterable<?>)(Object)trackers.invokeExact(scan);double maximum=0;Object selected=null;boolean mixed=false;
-            for(Object tracker:values){double depth=(double)height.invokeExact(tracker);Object group=group((Object)fluidType.invokeExact(tracker));
-                if(depth>maximum){maximum=depth;selected=group;mixed=false;}
-                else if(depth>0&&depth==maximum&&selected!=null&&group!=selected&&oils.contains(group)!=oils.contains(selected))mixed=true;
-            }
-            if(!(maximum>(double).1f))return false;
-            if(mixed)selected=first(actor,values,maximum);
-            if(selected==null||!oils.contains(selected))return false;
-            buoyancy.invokeExact(actor);return true;
-        }catch(Throwable error){active.set(false);if(failed.compareAndSet(false,true))java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin").log(java.util.logging.Level.SEVERE,"Native oil item buoyancy stopped after a binding failure",error);return false;}
+    public static volatile AtomicBoolean active = new AtomicBoolean();
+    public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile Map<Object, Object> groups = Map.of();
+    public static volatile Set<Object> oils = Set.of();
+    public static MethodHandle interaction;
+    public static MethodHandle trackers;
+    public static MethodHandle height;
+    public static MethodHandle fluidType;
+    public static MethodHandle buoyancy;
+
+    private NativeOilItemBridge() {
     }
-    private static boolean winner(Iterable<?> trackers,Object group,double maximum)throws Throwable{for(Object tracker:trackers)if(group((Object)fluidType.invokeExact(tracker))==group&&(double)height.invokeExact(tracker)==maximum)return true;return false;}
-    private static Object first(Object actor,Iterable<?> trackers,double maximum)throws Throwable{
+
+    private static Object group(Object holder) {
+        Object value = groups.get(holder);
+        return value == null ? holder : value;
+    }
+
+    public static boolean move(Object actor) {
+        if (!active.get()) {
+            return false;
+        }
+        try {
+            Object scan = interaction.invokeExact(actor);
+            Iterable<?> values = (Iterable<?>) (Object) trackers.invokeExact(scan);
+            double maximum = 0;
+            Object selected = null;
+            boolean mixed = false;
+            for (Object tracker : values) {
+                double depth = (double) height.invokeExact(tracker);
+                Object group = group((Object) fluidType.invokeExact(tracker));
+                if (depth > maximum) {
+                    maximum = depth;
+                    selected = group;
+                    mixed = false;
+                } else if (depth > 0 && depth == maximum && selected != null && group != selected && oils.contains(group) != oils.contains(selected)) {
+                    mixed = true;
+                }
+            }
+            if (!(maximum > (double) 0.1f)) {
+                return false;
+            }
+            if (mixed) {
+                selected = first((Entity) actor, values, maximum);
+            }
+            if (selected == null || !oils.contains(selected)) {
+                return false;
+            }
+            buoyancy.invokeExact(actor);
+            return true;
+        } catch (Throwable error) {
+            active.set(false);
+            if (failed.compareAndSet(false, true)) {
+                java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin")
+                        .log(java.util.logging.Level.SEVERE, "Native oil item buoyancy stopped after a binding failure", error);
+            }
+            return false;
+        }
+    }
+
+    private static boolean winner(Iterable<?> trackers, Object group, double maximum) throws Throwable {
+        for (Object tracker : trackers) {
+            if (group((Object) fluidType.invokeExact(tracker)) == group && (double) height.invokeExact(tracker) == maximum) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Object first(Entity actor, Iterable<?> trackers, double maximum) throws Throwable {
         // Native trackers persist across frames; equal-depth types must use this frame's XYZ encounter order.
-        Object area=box.invokeExact(actor);if(area==null)return null;Object level=world.invokeExact(actor);
-        int x0=(int)Math.floor((double)bounds[0].invokeExact(area)),y0=(int)Math.floor((double)bounds[1].invokeExact(area)),z0=(int)Math.floor((double)bounds[2].invokeExact(area));
-        int x1=(int)Math.ceil((double)bounds[3].invokeExact(area))-1,y1=(int)Math.ceil((double)bounds[4].invokeExact(area))-1,z1=(int)Math.ceil((double)bounds[5].invokeExact(area))-1;
-        for(int cx=x0>>4;cx<=x1>>4;cx++)for(int cz=z0>>4;cz<=z1>>4;cz++)if(!(boolean)loaded.invokeExact(level,cx,cz)||!(boolean)owned.invokeExact(level,cx,cz))return null;
-        Object pos=newPos.invokeExact();double bottom=(double)bounds[1].invokeExact(area);
-        for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)for(int z=z0;z<=z1;z++){
-            setPos.invokeExact(pos,x,y,z);Object state=getFluid.invokeExact(level,pos),group=group((Object)fluidHolder.invokeExact(state));
-            if(winner(trackers,group,maximum)&&y+(double)fluidHeight.invokeExact(state,level,pos)>=bottom)return group;
+        AABB area = actor.getFluidInteractionBox();
+        if (area == null) {
+            return null;
+        }
+        Level level = actor.level();
+        int x0 = (int) Math.floor(area.minX);
+        int y0 = (int) Math.floor(area.minY);
+        int z0 = (int) Math.floor(area.minZ);
+        int x1 = (int) Math.ceil(area.maxX) - 1;
+        int y1 = (int) Math.ceil(area.maxY) - 1;
+        int z1 = (int) Math.ceil(area.maxZ) - 1;
+        org.bukkit.World world = level.getWorld();
+        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) {
+            for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) {
+                if (!level.hasChunk(cx, cz) || !Bukkit.isOwnedByCurrentRegion(world, cx, cz)) {
+                    return null;
+                }
+            }
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        double bottom = area.minY;
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                for (int z = z0; z <= z1; z++) {
+                    pos.set(x, y, z);
+                    FluidState state = level.getFluidState(pos);
+                    Object group = group(state.typeHolder());
+                    if (winner(trackers, group, maximum) && y + (double) state.getHeight(level, pos) >= bottom) {
+                        return group;
+                    }
+                }
+            }
         }
         return null;
     }

@@ -2,6 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.GrillActionModels;
+import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
@@ -47,13 +48,45 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
         Use use=users.get(player.getUniqueId());if(use==null||use.actor!=player)return;
         try{tick(player,use);}catch(RuntimeException failure){stop(player);report(failure);}
     }
-    private void tick(Player player,Use use){
-        if(!Bukkit.isOwnedByCurrentRegion(player)){stop(player);return;}
-        int tick=player.getTicksLived()-use.started;ItemStack held=player.getInventory().getItem(use.hand);
-        if(closed||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(player)||Bukkit.getPlayer(player.getUniqueId())!=player||player.isDead()||player.getInventory().getHeldItemSlot()!=use.selected||!player.getWorld().getUID().equals(use.world)
-                ||plugin.activation()!=use.activation||plugin.contentGeneration()!=use.generation||CraftEngine.instance().isReloading()||tick<0||tick>=GrillActionModels.duration(use.kind)||!held.equals(use.snapshot)){stop(player);return;}
-        String frame=GrillActionModels.frame(use.kind,tick);if(frame.equals(use.frame))return;
-        synchronized(users){if(closed||!use.active||users.get(player.getUniqueId())!=use)return;use.frame=frame;held.editPersistentDataContainer(tags->tags.set(TICK,PersistentDataType.INTEGER,tick));use.snapshot=held.clone();}
+    private boolean isUseValid(Player player, Use use, int tick, ItemStack held) {
+        if (this.closed || !this.plugin.isEnabled() || CraftEngine.instance().isReloading()) {
+            return false;
+        }
+        if (this.plugin.activation() != use.activation || this.plugin.contentGeneration() != use.generation) {
+            return false;
+        }
+        if (!Bukkit.isOwnedByCurrentRegion(player) || Bukkit.getPlayer(player.getUniqueId()) != player || player.isDead()) {
+            return false;
+        }
+        if (player.getInventory().getHeldItemSlot() != use.selected || !player.getWorld().getUID().equals(use.world)) {
+            return false;
+        }
+        return tick >= 0 && tick < GrillActionModels.duration(use.kind) && held.equals(use.snapshot);
+    }
+
+    private void tick(Player player, Use use) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            stop(player);
+            return;
+        }
+        int tick = player.getTicksLived() - use.started;
+        ItemStack held = player.getInventory().getItem(use.hand);
+        if (!isUseValid(player, use, tick, held)) {
+            stop(player);
+            return;
+        }
+        String frame = GrillActionModels.frame(use.kind, tick);
+        if (frame.equals(use.frame)) {
+            return;
+        }
+        synchronized (this.users) {
+            if (this.closed || !use.active || this.users.get(player.getUniqueId()) != use) {
+                return;
+            }
+            use.frame = frame;
+            held.editPersistentDataContainer(tags -> tags.set(TICK, PersistentDataType.INTEGER, tick));
+            use.snapshot = held.clone();
+        }
     }
     public boolean repair(ItemStack stack){
         if(stack==null||stack.isEmpty())return false;String token=stack.getPersistentDataContainer().get(TOKEN,PersistentDataType.STRING);if(token==null)return false;var use=tokens.get(token);if(!closed&&use!=null&&use.active)return false;
@@ -83,6 +116,8 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
     }
     @Override public void close(){
         List<Use> retiring;synchronized(users){if(closed)return;closed=true;retiring=List.copyOf(users.values());for(var use:retiring)use.active=false;tokens.clear();users.clear();}CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(ID);
-        for(var use:retiring){if(Bukkit.isOwnedByCurrentRegion(use.actor))clean(use.actor,use.token);else{var owner=Bukkit.getPluginManager().getPlugin("CraftEngine");if(owner!=null&&owner.isEnabled())try{use.actor.getScheduler().run(owner,task->clean(use.actor,use.token),null);}catch(org.bukkit.plugin.IllegalPluginAccessException ignored){ }}}
+        for (Use use : retiring) {
+            SafeScheduler.runOnEntityOrCraftEngine(use.actor, () -> clean(use.actor, use.token));
+        }
     }
 }

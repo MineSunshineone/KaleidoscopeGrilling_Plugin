@@ -6,7 +6,7 @@ import net.momirealms.craftengine.core.loot.LootContext;
 import net.momirealms.craftengine.core.loot.function.LootFunction;
 import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
 import net.momirealms.craftengine.core.util.Key;
-import org.bukkit.GameRules;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import org.bukkit.World;
 
 public record GrassSeedLoot(float chance) implements LootFunction {
@@ -18,7 +18,7 @@ public record GrassSeedLoot(float chance) implements LootFunction {
                 .flatMap(hand -> hand.getEnchantment(Key.of("minecraft:fortune"))).map(Enchantment::level).orElse(0);
         int count = 1 + context.random().nextInt(Math.max(0, Math.min(Integer.MAX_VALUE - 1, fortune)) + 1);
         item.count(context.random().nextFloat() < chance
-                && Boolean.TRUE.equals(((World) context.world().platformWorld()).getGameRuleValue(GameRules.BLOCK_DROPS)) ? count : 0);
+                && GameRuleCompat.blockDrops((World) context.world().platformWorld()) ? count : 0);
         GrassSeedDrops.defer(item, context);
         return item;
     }

@@ -1,11 +1,11 @@
 package ict.minesunshineone.grilling.block.entity;
 
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
-import ict.minesunshineone.kaleidoscope.block.entity.render.ItemDisplaySlots;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.block.ItemDisplaySlots;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.item.SeasoningData;
 import ict.minesunshineone.grilling.recipe.SeasoningRules;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -130,7 +130,7 @@ public final class SeasoningBottleController extends WorkstationController {
     public void suppressDrops(boolean suppress) { suppressDrops = suppress; }
     @Override public void onRemove() {
         display.deactivate();
-        if (suppressDrops || blockEntity.world != null && !Boolean.TRUE.equals(location().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS))) inputs.clear();
+        if (suppressDrops || blockEntity.world != null && !net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld())) inputs.clear();
         super.onRemove();
     }
 }

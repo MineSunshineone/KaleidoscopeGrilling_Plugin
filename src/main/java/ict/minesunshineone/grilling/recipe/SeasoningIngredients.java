@@ -1,8 +1,8 @@
 package ict.minesunshineone.grilling.recipe;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.*;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.*;

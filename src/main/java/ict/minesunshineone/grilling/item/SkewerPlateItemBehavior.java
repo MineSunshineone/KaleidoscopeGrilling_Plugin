@@ -10,7 +10,6 @@ import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.*;
-import io.papermc.paper.datacomponent.DataComponentTypes;
 import java.util.*;
 
 public final class SkewerPlateItemBehavior extends BlockItemBehavior {
@@ -27,8 +26,8 @@ public final class SkewerPlateItemBehavior extends BlockItemBehavior {
         Player player = (Player) user.platformPlayer(); ItemStack held = player.getInventory().getItem(hand == InteractionHand.MAIN_HAND ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND);
         if (!packed) {
             if(!player.hasActiveItem())plugin.skewerEating().hydrate(held);
-            var food=held.getData(DataComponentTypes.FOOD);
-            return user.isSecondaryUseActive()||food==null||!food.canAlwaysEat()&&player.getFoodLevel()>=20?InteractionResult.FAIL:InteractionResult.PASS;
+            Boolean canAlwaysEat=GrillingItemComponents.canAlwaysEat(held);
+            return user.isSecondaryUseActive()||canAlwaysEat==null||!canAlwaysEat&&player.getFoodLevel()>=20?InteractionResult.FAIL:InteractionResult.PASS;
         }
         if (user.isSecondaryUseActive() || SkewerPlateData.read(held, plugin).isEmpty()
                 || !plugin.getConfig().getBoolean("skewers.allow-full-hunger", true) && player.getFoodLevel() >= 20) return InteractionResult.FAIL;

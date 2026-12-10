@@ -1,5 +1,5 @@
 package ict.minesunshineone.grilling.recipe;
-import ict.minesunshineone.kaleidoscope.recipe.PlayerStoragePlan;
+import net.kaleidoscope.lib.recipe.PlayerStoragePlan;
 
 import org.bukkit.inventory.ItemStack;
 import java.util.*;

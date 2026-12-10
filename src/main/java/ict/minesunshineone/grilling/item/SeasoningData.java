@@ -1,11 +1,9 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SeasoningRules;
 import ict.minesunshineone.grilling.recipe.SkewerVisualRules;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.CustomModelData;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.kyori.adventure.text.Component;
@@ -103,12 +101,12 @@ public final class SeasoningData {
         for (String id : ingredients) colors.addAll(plugin.seasonings().colors(id));
         while (colors.size() < 16) colors.add(0xffffff);
         var wrapped = ItemStackUtils.wrap(item);
-        var previous=item.getData(DataComponentTypes.CUSTOM_MODEL_DATA);var model=CustomModelData.customModelData();
-        model.addFloats(SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),List.of((float)ingredients.size(),(float)variant(item),(float)SeasoningRules.remainingLayers(used(item)))));
-        model.addColors(SkewerVisualRules.prefix(previous==null?List.of():previous.colors(),colors.stream().map(org.bukkit.Color::fromRGB).toList()));
-        if(previous!=null){model.addStrings(previous.strings());model.addFlags(previous.flags());}
+        var previous=GrillingItemComponents.getCustomModelData(item);
+        List<Float> floats=SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),List.of((float)ingredients.size(),(float)variant(item),(float)SeasoningRules.remainingLayers(used(item))));
+        List<Integer> modelColors=SkewerVisualRules.prefix(previous==null?List.of():previous.colors(),colors);
         if (finished(item)) { wrapped.setJavaComponent("minecraft:max_damage", SeasoningRules.MAX_USES); wrapped.setJavaComponent("minecraft:damage", used(item)); }
-        ItemStack display=(ItemStack)wrapped.platformItem();display.setData(DataComponentTypes.CUSTOM_MODEL_DATA,model.build());item.setItemMeta(display.getItemMeta());
+        ItemStack display=(ItemStack)wrapped.platformItem();item.setItemMeta(display.getItemMeta());
+        GrillingItemComponents.setCustomModelData(item,floats,previous==null?List.of():previous.flags(),previous==null?List.of():previous.strings(),modelColors);
         List<Component> lore = new ArrayList<>();
         if (finished(item)) lore.add(Component.text("剩余调味次数：" + (16 - used(item)) + "/16", NamedTextColor.GRAY));
         else {
@@ -118,12 +116,12 @@ public final class SeasoningData {
         }
         for (String id : ingredients) {
             ItemStack ingredient = Items.create(id, 1);
-            lore.add(Component.text("- ", NamedTextColor.DARK_GRAY).append(ingredient == null ? Component.text(id) : ingredient.effectiveName()));
+            lore.add(Component.text("- ", NamedTextColor.DARK_GRAY).append(ingredient == null ? Component.text(id) : GrillingItemComponents.effectiveName(ingredient)));
         }
         List<Component> generated=lore.stream().map(line->line.decoration(TextDecoration.ITALIC,false)).toList();var combined=new ArrayList<>(generated);combined.addAll(custom);
         item.editMeta(meta->meta.lore(combined));
         String marker=String.join("\n",item.getItemMeta().lore().subList(0,generated.size()).stream().map(GsonComponentSerializer.gson()::serialize).toList());
-        item.editPersistentDataContainer(tags->tags.set(LORE,PersistentDataType.STRING,marker));
+        GrillingItemComponents.editPdc(item,tags->tags.set(LORE,PersistentDataType.STRING,marker));
     }
     private static List<Component> customLore(ItemStack item){
         var lore=item.getItemMeta().lore();if(lore==null)return List.of();var remaining=new ArrayList<>(lore);String marker=item.getPersistentDataContainer().get(LORE,PersistentDataType.STRING);

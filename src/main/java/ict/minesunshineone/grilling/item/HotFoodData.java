@@ -1,7 +1,7 @@
 package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.recipe.CookerySeasoningState;
-import ict.minesunshineone.kaleidoscope.effect.HotFoodRules;
+import net.kaleidoscope.lib.effect.HotFoodRules;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.inventory.ItemStack;

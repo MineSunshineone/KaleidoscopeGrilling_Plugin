@@ -2,7 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.OilPotState;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.kyori.adventure.text.Component;

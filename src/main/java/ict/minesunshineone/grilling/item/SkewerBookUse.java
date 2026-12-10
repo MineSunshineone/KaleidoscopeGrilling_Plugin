@@ -4,7 +4,7 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerBookRules;
 import ict.minesunshineone.grilling.recipe.SkewerBookPlan;
 import ict.minesunshineone.grilling.recipe.AdvancedRackTransfers;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.core.entity.player.*;
 import net.momirealms.craftengine.core.item.behavior.ItemBehavior;
@@ -71,7 +71,7 @@ public final class SkewerBookUse extends ItemBehavior implements FurnitureItem {
                 Component missing = Component.empty();
                 for (String ingredient : ingredients.get(reservation.missing()).stream().sorted().toList()) {
                     var item = Items.create(ingredient, 1); missing = missing.append(missing.equals(Component.empty()) ? Component.empty() : Component.text("/"))
-                            .append(item == null ? Component.text(ingredient) : item.effectiveName());
+                            .append(item == null ? Component.text(ingredient) : GrillingItemComponents.effectiveName(item));
                 }
                 player.sendActionBar(Component.translatable("message.kaleidoscope_grilling.skewer_book_missing", missing, Component.text(1)));
                 return InteractionResult.FAIL;
@@ -121,12 +121,12 @@ public final class SkewerBookUse extends ItemBehavior implements FurnitureItem {
     private static boolean active(org.bukkit.entity.Player player,KaleidoscopeGrillingPlugin plugin,long activation,long generation){return plugin.isEnabled()&&plugin.activation()==activation&&plugin.contentGeneration()==generation&&!CraftEngine.instance().isReloading()&&Bukkit.isOwnedByCurrentRegion(player)&&Bukkit.getPlayer(player.getUniqueId())==player;}
     private static boolean unchanged(org.bukkit.entity.Player player,KaleidoscopeGrillingPlugin plugin,long activation,long generation,org.bukkit.Location origin,int selected,GameMode mode,List<ItemStack> before){return active(player,plugin,activation,generation)&&origin.equals(player.getLocation())&&mode==player.getGameMode()&&selected==player.getInventory().getHeldItemSlot()&&AdvancedRackTransfers.same(before,snapshot(player));}
     static void commit(PlayerInventory inventory,List<ItemStack> before,List<ItemStack> after,BooleanSupplier owned){
-        ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput.commitInventory(inventory,before,after,owned);
+        net.kaleidoscope.lib.util.PreparedPlayerOutput.commitInventory(inventory,before,after,owned);
     }
     static boolean commitReturn(PlayerInventory inventory,List<ItemStack> before,List<ItemStack> after,BooleanSupplier owned,BooleanSupplier remove){
-        return ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput.commitSource(inventory,before,after,owned,remove);
+        return net.kaleidoscope.lib.util.PreparedPlayerOutput.commitSource(inventory,before,after,owned,remove);
     }
     private static void discard(org.bukkit.entity.Item item,KaleidoscopeGrillingPlugin plugin){
-        ict.minesunshineone.kaleidoscope.util.OwnedEntityCleanup.discard(item,plugin.getLogger());
+        net.kaleidoscope.lib.util.OwnedEntityCleanup.discard(item,plugin.getLogger());
     }
 }

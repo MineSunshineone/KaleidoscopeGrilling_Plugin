@@ -151,7 +151,7 @@ public final class GrillingCropBehavior extends BukkitBlockBehavior implements R
         var target = CraftBlockProxy.INSTANCE.at(args[1], args[2]);
         if (!new EntityInsideBlockEvent(entity, target).callEvent() || !(entity instanceof Ravager)) return;
         var change = new EntityChangeBlockEvent(entity, target, Material.AIR.createBlockData());
-        change.setCancelled(!Boolean.TRUE.equals(target.getWorld().getGameRuleValue(GameRules.MOB_GRIEFING)));
+        change.setCancelled(!net.kaleidoscope.lib.compat.GameRuleCompat.mobGriefing(target.getWorld()));
         if (change.callEvent()) invoke(DESTROY, args[1], args[2], true, args[3]);
     }
 

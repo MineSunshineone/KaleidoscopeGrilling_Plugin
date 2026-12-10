@@ -2,7 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.block.entity.SeasoningBottleController;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.world.BlockPos;

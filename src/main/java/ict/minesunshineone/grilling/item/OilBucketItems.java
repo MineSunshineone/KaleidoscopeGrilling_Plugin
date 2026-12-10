@@ -1,7 +1,6 @@
 package ict.minesunshineone.grilling.item;
 
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
-import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import java.util.*;
@@ -19,7 +18,7 @@ public final class OilBucketItems {
         var definition=CraftEngineItems.byItemStack(item);if(definition==null||!IDS.contains(definition.id().asString()))return false;
         Boolean allowed=SINGLE.get(definition);
         if(allowed==null){allowed=definition.buildBukkitItem().getMaxStackSize()==1;SINGLE.putIfAbsent(definition,allowed);}
-        if(!allowed)return false;item.setData(DataComponentTypes.MAX_STACK_SIZE,1);return true;
+        if(!allowed)return false;GrillingItemComponents.setMaxStackSize(item,1);return true;
         }catch(RuntimeException|LinkageError error){if(REPORTED.compareAndSet(false,true))org.bukkit.Bukkit.getLogger().log(java.util.logging.Level.WARNING,"[KaleidoscopeGrilling] Cannot repair a legacy oil bucket; item retained",error);return false;}
     }
 }

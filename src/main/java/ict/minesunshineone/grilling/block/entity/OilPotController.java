@@ -4,8 +4,8 @@ import ict.minesunshineone.grilling.item.OilPotData;
 import ict.minesunshineone.grilling.item.OilBucketReturn;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.OilPotState;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -151,7 +151,7 @@ public final class OilPotController extends BlockEntityController {
     }
     public void discardPrepared(Object token){if(preparing(token)){pot=null;hud=null;dirty=false;}}
     @Override public void onRemove() {
-        if (pot != null && !pendingDelivery && !suppressDrops && blockEntity.world != null && Boolean.TRUE.equals(location().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS)))
+        if (pot != null && !pendingDelivery && !suppressDrops && blockEntity.world != null && net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld()))
             location().getWorld().dropItem(location().add(.5, .5, .5), pot);
         pot = null;hud=null;
     }

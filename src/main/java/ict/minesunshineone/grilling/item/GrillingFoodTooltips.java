@@ -2,8 +2,8 @@ package ict.minesunshineone.grilling.item;
 
 import com.google.gson.JsonArray;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.effect.EffectProfiles.Effect;
-import ict.minesunshineone.kaleidoscope.effect.EffectTooltipText;
+import net.kaleidoscope.lib.effect.EffectProfiles.Effect;
+import net.kaleidoscope.lib.effect.EffectTooltipText;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;

@@ -1,8 +1,8 @@
 package ict.minesunshineone.grilling.worldgen;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;

@@ -1,8 +1,8 @@
 package ict.minesunshineone.grilling.recipe;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.*;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.*;
@@ -35,7 +35,7 @@ public final class VatFluids extends RetainingSectionParser {
     }
     @Override public void postProcess() {
         for (Container value : pending) for (String id : List.of(value.filled, value.empty, value.surface))
-            if (ict.minesunshineone.kaleidoscope.util.Items.create(id, 1) == null) { failed = true; plugin.getLogger().warning("Unregistered vat container/surface: " + id); }
+            if (net.kaleidoscope.lib.item.Items.create(id, 1) == null) { failed = true; plugin.getLogger().warning("Unregistered vat container/surface: " + id); }
         if (!failed) containers = List.copyOf(pending); else plugin.getLogger().warning("CE vat reload failed; retaining previous fluid definitions.");
     }
     public Container filled(String id) { return containers.stream().filter(value -> value.filled.equals(id)).findFirst().orElse(null); }

@@ -1,11 +1,11 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import com.google.gson.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
@@ -66,7 +66,7 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
         for(String item:icons.keySet()){
             Key.of(item);String glyph=icons.getNonNullString(item);int[] codes=glyph.codePoints().toArray();
             if(codes.length!=2||codes[0]<0xf0000||codes[0]>0xffffd||codes[1]<0xf000||codes[1]>0xf200)throw new IllegalArgumentException("Invalid recipe tooltip glyph: "+item);
-            next.put(item,Component.text(glyph+SkewerEatingHud.space(12)).font(FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
+            next.put(item,GrillingItemComponents.noShadow(Component.text(glyph+SkewerEatingHud.space(12)).font(FONT).color(NamedTextColor.WHITE)));
         }
         pending=Map.copyOf(next);
     }
@@ -82,8 +82,8 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
         }
         if(!closed)view=new View(icons,Map.copyOf(recipes));
     }
-    private static Component icon(Map<String,Component> icons,ItemStack item){var cached=icons.get(Items.id(item));return cached!=null?cached:Component.text(" ",NamedTextColor.GRAY).append(item.effectiveName()).append(Component.text(" "));}
-    private static List<Component> legacy(List<ItemStack> ingredients){return ingredients.stream().<Component>map(item->Component.text("- ",NamedTextColor.GRAY).append(item.effectiveName()).decoration(TextDecoration.ITALIC,false)).toList();}
+    private static Component icon(Map<String,Component> icons,ItemStack item){var cached=icons.get(Items.id(item));return cached!=null?cached:Component.text(" ",NamedTextColor.GRAY).append(GrillingItemComponents.effectiveName(item)).append(Component.text(" "));}
+    private static List<Component> legacy(List<ItemStack> ingredients){return ingredients.stream().<Component>map(item->Component.text("- ",NamedTextColor.GRAY).append(GrillingItemComponents.effectiveName(item)).decoration(TextDecoration.ITALIC,false)).toList();}
     @Override public boolean shouldSkip(ItemPacketSource source){return source.canSkipLore;}
     @Override public void apply(ItemBuildContext context){if(context instanceof NetworkItemBuildContext network)applyNetworkItem(network,null);}
     @Override public boolean applyNetworkItem(NetworkItemBuildContext context,NetworkItemData networkData){
@@ -95,7 +95,7 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
             else{if(recipe==null)return false;inputs=recipe.inputs;legacy=recipe.legacy;}
             var clock=plugin.itemClock(context.player());long ticks=clock==null?0:clock.ticks();var hud=plugin.skewerEating().recipeHud(recorded);
             Component output=hud==null?null:hud.icon(ticks);
-            if(output!=null)output=output.append(Component.text(SkewerEatingHud.space(16))).font(OUTPUT_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none());
+            if(output!=null)output=GrillingItemComponents.noShadow(output.append(Component.text(SkewerEatingHud.space(16))).font(OUTPUT_FONT).color(NamedTextColor.WHITE));
             else output=icon(snapshot.icons,recorded).font(OUTPUT_FONT);
             var previous=context.item().loreJson().orElseGet(JsonArray::new);if(previous.size()>240)return false;
             var current=new ArrayList<Component>();for(var line:previous)current.add(JSON.deserializeFromTree(line));
@@ -153,7 +153,7 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
             return;
         }
         for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
-            SafeScheduler.scheduleOnEntity(player, owner, () -> {
+            SafeScheduler.runEntity(owner, player, () -> {
                 if (owner.isEnabled() && Bukkit.getPlayer(player.getUniqueId()) == player) {
                     player.updateInventory();
                 }

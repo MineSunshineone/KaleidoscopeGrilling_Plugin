@@ -1,11 +1,11 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.AdvancedRackTransfers;
-import ict.minesunshineone.kaleidoscope.recipe.PlayerStoragePlan;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.recipe.PlayerStoragePlan;
+import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
@@ -85,7 +85,7 @@ public final class WeddingCandy extends RetainingSectionParser implements AutoCl
             plugin.advancements().award(player,"wedding_candy");
         }finally{if(!committed&&offered[0]!=null)remove(offered[0]);}
     }
-    private void remove(org.bukkit.entity.Item item){ict.minesunshineone.kaleidoscope.util.OwnedEntityCleanup.discard(item,plugin.getLogger());}
+    private void remove(org.bukkit.entity.Item item){net.kaleidoscope.lib.util.OwnedEntityCleanup.discard(item,plugin.getLogger());}
     public void departed(Player player){visits.computeIfPresent(player.getUniqueId(),(id,visit)->visit.actor==player?null:visit);}
     @Override public void close(){closed=true;profile=null;today=null;visits.clear();CraftEngine.instance().packManager().unregisterConfigSectionParser(this);}
 }

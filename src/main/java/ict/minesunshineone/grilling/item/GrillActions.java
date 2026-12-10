@@ -2,7 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.GrillActionModels;
-import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
@@ -40,7 +40,7 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
         var use=new Use(player,hand,kind,plugin);
         synchronized(users){
             if(closed)return;users.put(player.getUniqueId(),use);tokens.put(use.token,use);
-            try{held.editPersistentDataContainer(tags->{tags.set(TOKEN,PersistentDataType.STRING,use.token);tags.set(TICK,PersistentDataType.INTEGER,0);});use.snapshot=held.clone();}
+            try{GrillingItemComponents.editPdc(held,tags->{tags.set(TOKEN,PersistentDataType.STRING,use.token);tags.set(TICK,PersistentDataType.INTEGER,0);});use.snapshot=held.clone();}
             catch(RuntimeException failure){stop(player);report(failure);}
         }
     }
@@ -84,13 +84,13 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
                 return;
             }
             use.frame = frame;
-            held.editPersistentDataContainer(tags -> tags.set(TICK, PersistentDataType.INTEGER, tick));
+            GrillingItemComponents.editPdc(held,tags -> tags.set(TICK, PersistentDataType.INTEGER, tick));
             use.snapshot = held.clone();
         }
     }
     public boolean repair(ItemStack stack){
         if(stack==null||stack.isEmpty())return false;String token=stack.getPersistentDataContainer().get(TOKEN,PersistentDataType.STRING);if(token==null)return false;var use=tokens.get(token);if(!closed&&use!=null&&use.active)return false;
-        stack.editPersistentDataContainer(tags->{tags.remove(TOKEN);tags.remove(TICK);});return true;
+        GrillingItemComponents.editPdc(stack,tags->{tags.remove(TOKEN);tags.remove(TICK);});return true;
     }
     public void stop(Player player){
         Use use=users.get(player.getUniqueId());if(use==null||use.actor!=player||!users.remove(player.getUniqueId(),use))return;use.active=false;tokens.remove(use.token,use);
@@ -111,13 +111,13 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
     public void prepareModels(java.nio.file.Path root)throws java.io.IOException{var keys=GrillActionModels.apply(root,models());if(!closed)modelKeys=keys;}
     private Map<String,Boolean> models(){
         var result=new HashMap<String,Boolean>();for(String id:List.of("kaleidoscope_grilling:oil_pot","kaleidoscope_grilling:oil_pot_empty","kaleidoscopecookery:oil_pot","kaleidoscopecookery:oil_pot_empty","kaleidoscope_grilling:special_seasoning")){
-            Item item=Item.byId(Key.of(id));if(item!=null&&!item.isEmpty())ict.minesunshineone.kaleidoscope.util.ClientItemModels.resolve(item).ifPresent(model->result.put(model,id.endsWith("seasoning")));
+            Item item=Item.byId(Key.of(id));if(item!=null&&!item.isEmpty())net.kaleidoscope.lib.item.ClientItemModels.resolve(item).ifPresent(model->result.put(model,id.endsWith("seasoning")));
         }for(var type:ict.minesunshineone.grilling.recipe.OilPotState.Type.values()){var profile=plugin.oils().get(type);if(profile!=null)result.put(profile.heldModel(),false);}return Map.copyOf(result);
     }
     @Override public void close(){
         List<Use> retiring;synchronized(users){if(closed)return;closed=true;retiring=List.copyOf(users.values());for(var use:retiring)use.active=false;tokens.clear();users.clear();}CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(ID);
         for (Use use : retiring) {
-            SafeScheduler.runOnEntityOrCraftEngine(use.actor, () -> clean(use.actor, use.token));
+            SafeScheduler.runEntityOrNow(Bukkit.getPluginManager().getPlugin("CraftEngine"), use.actor, () -> clean(use.actor, use.token));
         }
     }
 }

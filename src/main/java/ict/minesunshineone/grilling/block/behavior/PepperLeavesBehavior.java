@@ -3,7 +3,7 @@ package ict.minesunshineone.grilling.block.behavior;
 import ict.minesunshineone.grilling.crop.PepperNative;
 import ict.minesunshineone.grilling.crop.PlantNeighborhoods;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.WaterloggedBlockBehavior;

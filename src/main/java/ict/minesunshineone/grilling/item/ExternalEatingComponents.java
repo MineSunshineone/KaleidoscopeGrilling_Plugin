@@ -1,9 +1,7 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.util.Items;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.Consumable;
-import net.kyori.adventure.key.Key;
+import net.kaleidoscope.lib.item.Items;
+import ict.minesunshineone.grilling.item.GrillingItemComponents.ConsumableSnapshot;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.*;
@@ -15,12 +13,12 @@ final class ExternalEatingComponents {
             APPLIED_TIME=key("applied_time"),APPLIED_SOUND=key("applied_sound"),APPLIED_PARTICLES=key("applied_particles");
     private static final int TIME=1,SOUND=2,PARTICLES=4;
     private record Values(float seconds,String sound,boolean particles) {
-        static Values of(Consumable value){return new Values(value.consumeSeconds(),value.sound().asString(),value.hasConsumeParticles());}
+        static Values of(ConsumableSnapshot value){return new Values(value.consumeSeconds(),value.sound(),value.hasConsumeParticles());}
     }
     private record Saved(String id,int mask,Values original,Values applied) { }
     private static NamespacedKey key(String name){return new NamespacedKey("kaleidoscope_grilling",name);}
 
-    static void record(ItemStack stack,Consumable before,Consumable after){
+    static void record(ItemStack stack,ConsumableSnapshot before,ConsumableSnapshot after){
         String id=Items.id(stack);Values current=Values.of(before),next=Values.of(after);Saved saved=read(stack);
         if(saved==null||!saved.id.equals(id))saved=new Saved(id,0,current,current);
         int mask=saved.mask;float seconds=saved.original.seconds;String sound=saved.original.sound;boolean particles=saved.original.particles;
@@ -39,18 +37,18 @@ final class ExternalEatingComponents {
 
     static boolean restore(ItemStack stack){
         Saved saved=read(stack);if(saved==null)return false;
-        Consumable current=stack.getData(DataComponentTypes.CONSUMABLE);
+        ConsumableSnapshot current=GrillingItemComponents.getConsumable(stack);
         if(saved.id.equals(Items.id(stack))&&current!=null){
-            var next=current.toBuilder();boolean changed=false;
-            if((saved.mask&TIME)!=0&&Float.compare(current.consumeSeconds(),saved.applied.seconds)==0){next.consumeSeconds(saved.original.seconds);changed=true;}
-            if((saved.mask&SOUND)!=0&&current.sound().asString().equals(saved.applied.sound)){next.sound(Key.key(saved.original.sound));changed=true;}
-            if((saved.mask&PARTICLES)!=0&&current.hasConsumeParticles()==saved.applied.particles){next.hasConsumeParticles(saved.original.particles);changed=true;}
-            if(changed)stack.setData(DataComponentTypes.CONSUMABLE,next.build());
+            Float nextSeconds=null;String nextSound=null;Boolean nextParticles=null;boolean changed=false;
+            if((saved.mask&TIME)!=0&&Float.compare(current.consumeSeconds(),saved.applied.seconds)==0){nextSeconds=saved.original.seconds;changed=true;}
+            if((saved.mask&SOUND)!=0&&current.sound().equals(saved.applied.sound)){nextSound=saved.original.sound;changed=true;}
+            if((saved.mask&PARTICLES)!=0&&current.hasConsumeParticles()==saved.applied.particles){nextParticles=saved.original.particles;changed=true;}
+            if(changed)GrillingItemComponents.updateConsumable(stack,nextSeconds,nextSound,nextParticles);
         }
         clear(stack);return true;
     }
 
-    private static void clear(ItemStack stack){stack.editPersistentDataContainer(data->data.remove(SNAPSHOT));}
+    private static void clear(ItemStack stack){GrillingItemComponents.editPdc(stack,data->data.remove(SNAPSHOT));}
     private static Saved read(ItemStack stack){
         var root=stack.getPersistentDataContainer();if(!root.has(SNAPSHOT))return null;
         var data=root.get(SNAPSHOT,PersistentDataType.TAG_CONTAINER);
@@ -65,7 +63,7 @@ final class ExternalEatingComponents {
         return new Values(seconds,sound,particles==1);
     }
     private static void write(ItemStack stack,Saved saved){
-        stack.editPersistentDataContainer(root->{
+        GrillingItemComponents.editPdc(stack,root->{
             var data=root.getAdapterContext().newPersistentDataContainer();data.set(VERSION,PersistentDataType.INTEGER,1);data.set(ID,PersistentDataType.STRING,saved.id);data.set(MASK,PersistentDataType.INTEGER,saved.mask);
             writeValues(data,saved.original,ORIGINAL_TIME,ORIGINAL_SOUND,ORIGINAL_PARTICLES);writeValues(data,saved.applied,APPLIED_TIME,APPLIED_SOUND,APPLIED_PARTICLES);root.set(SNAPSHOT,PersistentDataType.TAG_CONTAINER,data);
         });

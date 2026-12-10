@@ -2,16 +2,12 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.OwnedEntityCleanup;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.dispenser.BlockSource;
-import net.minecraft.core.dispenser.DispenseItemBehavior;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.DispenserBlock;
-import net.minecraft.world.level.block.entity.DispenserBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Set;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.OwnedEntityCleanup;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -28,7 +24,6 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Dispenser;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
-import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -37,9 +32,6 @@ import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.Arrays;
-import java.util.Set;
-
 /** Only corrects vanilla's empty-bucket pickup, whose result would otherwise lose the CE components. */
 public final class OilDispenser implements Listener {
     private static final Set<String> OILS = Set.of(
@@ -47,8 +39,7 @@ public final class OilDispenser implements Listener {
             "kaleidoscope_grilling:secret_chili_oil",
             "kaleidoscope_grilling:premium_chili_oil"
     );
-    private static final net.minecraft.world.item.ItemStack REFERENCE_BUCKET =
-            CraftItemStack.asNMSCopy(ItemStack.of(Material.BUCKET));
+    private static volatile Method delegateMethod;
 
     private final KaleidoscopeGrillingPlugin plugin;
 
@@ -68,12 +59,12 @@ public final class OilDispenser implements Listener {
                 && Bukkit.isOwnedByCurrentRegion(block.getLocation());
     }
 
-    private static BlockPos pos(Block block) {
-        return (BlockPos) LocationUtils.toBlockPos(block.getX(), block.getY(), block.getZ());
+    private static Object pos(Block block) {
+        return LocationUtils.toBlockPos(block.getX(), block.getY(), block.getZ());
     }
 
-    private static ServerLevel level(Block block) {
-        return (ServerLevel) CraftWorldProxy.INSTANCE.getWorld(block.getWorld());
+    private static Object level(Block block) {
+        return CraftWorldProxy.INSTANCE.getWorld(block.getWorld());
     }
 
     private static Object tile(Block block) {
@@ -84,13 +75,16 @@ public final class OilDispenser implements Listener {
         if (replacement.isEmpty()) {
             return;
         }
-        BlockState sourceData = (BlockState) BlockStateUtils.blockDataToBlockState(block.getBlockData());
-        BlockSource source = new BlockSource(level(block), pos(block), sourceData, (DispenserBlockEntity) tile);
-        net.minecraft.world.item.ItemStack item = CraftItemStack.asNMSCopy(replacement);
-        DispenseItemBehavior behavior = DispenserBlock.getDispenseBehavior(source, item);
-        DispenseItemBehavior reference = DispenserBlock.getDispenseBehavior(source, REFERENCE_BUCKET);
-        if (behavior != DispenseItemBehavior.NOOP && behavior != reference) {
-            behavior.dispense(source, item);
+        try {
+            Method method = delegateMethod;
+            if (method == null) {
+                method = Class.forName("ict.minesunshineone.grilling.item.compat.OilDispenserCompat")
+                        .getMethod("delegate", Block.class, Object.class, ItemStack.class);
+                delegateMethod = method;
+            }
+            method.invoke(null, block, tile, replacement);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot delegate dispenser behavior", error);
         }
     }
 
@@ -205,8 +199,8 @@ public final class OilDispenser implements Listener {
             inventory.setContents(plan);
             committed = true;
             target.getWorld().sendGameEvent(null, GameEvent.FLUID_PICKUP, target.getLocation().add(0.5, 0.5, 0.5).toVector());
-            ServerLevel dispenserLevel = level(dispenser);
-            BlockPos position = pos(dispenser);
+            Object dispenserLevel = level(dispenser);
+            Object position = pos(dispenser);
             LevelAccessorProxy.INSTANCE.levelEvent(dispenserLevel, 1000, position, 0);
             int dir = switch (sourceData.getFacing()) {
                 case DOWN -> 0;

@@ -1,9 +1,7 @@
 package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.ItemContainerContents;
+import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import org.bukkit.NamespacedKey;
@@ -31,9 +29,9 @@ public final class SkewerBookData {
     public static ItemStack read(ItemStack book) {
         if (!Items.id(book).equals(ID) || book.getAmount() != 1) throw new IllegalArgumentException("Expected one skewer book");
         if (book.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Skewer book data is too large");
-        var container = book.getData(DataComponentTypes.CONTAINER);
+        var container = GrillingItemComponents.getContainer(book);
         if (container != null) {
-            var contents = container.contents().stream().filter(item -> !item.isEmpty()).toList();
+            var contents = container.stream().filter(item -> !item.isEmpty()).toList();
             if (contents.size() > 1 || !contents.isEmpty() && contents.getFirst().getAmount() != 1)
                 throw new IllegalArgumentException("Invalid recorded skewer");
             if (!contents.isEmpty()) {
@@ -49,7 +47,7 @@ public final class SkewerBookData {
         if (!recordable(skewer, plugin)) throw new IllegalArgumentException("Skewer cannot be recorded");
         ItemStack recorded = skewer.asOne();
         if (recorded.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Recorded skewer is too large");
-        book.setData(DataComponentTypes.CONTAINER, ItemContainerContents.containerContents(List.of(recorded)));
+        GrillingItemComponents.setContainer(book, List.of(recorded));
         book.editMeta(meta -> {
             meta.getPersistentDataContainer().set(RESULT, PersistentDataType.STRING, Items.id(recorded));
             meta.itemName(Component.translatable("item.kaleidoscope_grilling.skewer_recipe_book.recorded", recipeName(recorded)));
@@ -57,7 +55,7 @@ public final class SkewerBookData {
             lore.add(Component.translatable("tooltip.kaleidoscope_grilling.recipe_book.usage").color(NamedTextColor.GRAY));
             lore.add(Component.translatable("tooltip.kaleidoscope_grilling.recipe_book.wall_usage").color(NamedTextColor.DARK_GRAY));
             List<ItemStack> ingredients = SkewerData.secret(recorded) ? SkewerData.raw(recorded) : plugin.skewers().display(Items.id(recorded));
-            for (ItemStack ingredient : ingredients) lore.add(Component.text("- ", NamedTextColor.GRAY).append(ingredient.effectiveName()));
+            for (ItemStack ingredient : ingredients) lore.add(Component.text("- ", NamedTextColor.GRAY).append(GrillingItemComponents.effectiveName(ingredient)));
             meta.lore(lore.stream().map(line -> line.decoration(TextDecoration.ITALIC, false)).toList());
         });
         if (book.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Skewer book data is too large");
@@ -66,10 +64,10 @@ public final class SkewerBookData {
         String id = Items.id(skewer);
         if (SkewerData.secret(skewer)) {
             String author = SkewerData.creator(skewer);
-            return author.isEmpty() ? skewer.effectiveName() : Component.translatable("item.kaleidoscope_grilling.skewer_recipe_name.custom", Component.text(author));
+            return author.isEmpty() ? GrillingItemComponents.effectiveName(skewer) : Component.translatable("item.kaleidoscope_grilling.skewer_recipe_name.custom", Component.text(author));
         }
         String prefix = "kaleidoscope_grilling:raw_";
         return id.startsWith(prefix) && id.endsWith("_skewer")
-                ? Component.translatable("item.kaleidoscope_grilling.skewer_recipe_name." + id.substring(prefix.length(), id.length() - 7)) : skewer.effectiveName();
+                ? Component.translatable("item.kaleidoscope_grilling.skewer_recipe_name." + id.substring(prefix.length(), id.length() - 7)) : GrillingItemComponents.effectiveName(skewer);
     }
 }

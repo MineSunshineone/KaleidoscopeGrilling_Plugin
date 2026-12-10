@@ -47,7 +47,8 @@ public final class NativeOilBlockBehavior extends BukkitBlockBehavior implements
     @Override public void onPlace(Object block,Object[] args){resume(args[1],LocationUtils.fromBlockPos(args[2]));}
     @Override public void neighborChanged(Object block,Object[] args){resume(args[1],LocationUtils.fromBlockPos(args[2]));}
     @Override public Object updateShape(Object block,Object[] args){
-        if(plugin.isEnabled()&&plugin.worldOilsReady()&&owned(args[updateShape$level],args[updateShape$blockPos])&&(source(args[0])||source(args[6])))schedule(args[2],args[0],args[updateShape$blockPos]);
+        Object tickLevel = net.momirealms.craftengine.core.util.VersionHelper.isOrAbove1_21_2 ? args[2] : args[updateShape$level];
+        if(plugin.isEnabled()&&plugin.worldOilsReady()&&owned(args[updateShape$level],args[updateShape$blockPos])&&(source(args[0])||source(args[updateShape$neighborState])))schedule(tickLevel,args[0],args[updateShape$blockPos]);
         return args[0];
     }
     @Override public Object pickupBlock(Object block,Object[] args){

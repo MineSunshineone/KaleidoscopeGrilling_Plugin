@@ -3,7 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.api.OilPressApi;
 import ict.minesunshineone.grilling.block.entity.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;

@@ -4,8 +4,8 @@ import ict.minesunshineone.grilling.block.entity.OilPotController;
 import ict.minesunshineone.grilling.compat.KitchenOilPotBridge;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.OilPotState;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockInteractEvent;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
@@ -106,7 +106,7 @@ public final class OilPotListener implements Listener {
             if (new BlockItemBehavior(Key.of(OilPotData.FALLBACK)).useOnBlock(context).success()) mark(player);
         } catch (IllegalArgumentException invalid) {
             event.setCancelled(true); player.sendActionBar(net.kyori.adventure.text.Component.text("油壶数据无效，已保留原物品"));
-        } catch (ReflectiveOperationException | IllegalStateException incompatible) {
+        } catch (IllegalStateException incompatible) {
             event.setCancelled(true); player.sendActionBar(net.kyori.adventure.text.Component.text("油壶转换失败，未消耗油桶；请查看服务器日志"));
             plugin.getLogger().log(Level.WARNING, "Kitchen oil pot conversion failed", incompatible);
         }

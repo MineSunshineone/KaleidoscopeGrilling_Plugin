@@ -1,10 +1,10 @@
 package ict.minesunshineone.grilling.recipe;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import ict.minesunshineone.grilling.item.OilPotData;
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.pack.Pack;
@@ -43,9 +43,7 @@ public final class AdvancedRackItems extends RetainingSectionParser {
     private static boolean seasoning(ItemStack item){return SEASONINGS.contains(Items.id(item));}
     private static String logicalId(ItemStack item){String id=Items.id(item);return id.equals("kaleidoscopecookery:kitchen_shovel_has_oil")?"kaleidoscopecookery:kitchen_shovel_no_oil":id;}
     private static boolean tool(ItemStack item){
-        boolean damageable=item.hasData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_DAMAGE)&&!item.hasData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE);
-        Integer damage=item.getData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE);
-        return damageable&&(item.getMaxStackSize()==1||damage!=null&&damage>0);
+        return ict.minesunshineone.grilling.item.GrillingItemComponents.isDamageableTool(item);
     }
     public static boolean sameCategory(ItemStack first,ItemStack second) {
         boolean oilA=OilPotData.pot(first),oilB=OilPotData.pot(second);

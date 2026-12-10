@@ -2,8 +2,8 @@ package ict.minesunshineone.grilling.block.entity;
 
 import ict.minesunshineone.grilling.item.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.block.entity.render.ItemDisplaySlots;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
 import net.momirealms.craftengine.bukkit.api.event.FurnitureBreakEvent;
 import net.momirealms.craftengine.bukkit.entity.furniture.BukkitFurniture;
@@ -177,6 +177,6 @@ public final class SkewerBookController extends FurnitureController {
     private static boolean sturdy(Location support, BlockFace face) { return support.getBlock().getBlockData().isFaceSturdy(face, BlockSupport.FULL); }
     private void removeUnsupported() {
         if (furniture.isValid()) CraftEngineFurniture.remove(furniture,
-                Boolean.TRUE.equals(location().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS)), true);
+                net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld()), true);
     }
 }

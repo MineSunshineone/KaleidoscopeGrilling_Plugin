@@ -3,10 +3,10 @@ package ict.minesunshineone.grilling.block.entity;
 import ict.minesunshineone.grilling.item.*;
 import ict.minesunshineone.grilling.recipe.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
-import ict.minesunshineone.kaleidoscope.block.entity.render.ItemDisplaySlots;
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
@@ -128,7 +128,7 @@ public final class VatController extends WorkstationController {
     public void suppressDrops(boolean value) { suppressDrops = value; }
     @Override public void onRemove() {
         display.deactivate();
-        if (initialized && !suppressDrops && blockEntity.world != null && Boolean.TRUE.equals(location().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS))) {
+        if (initialized && !suppressDrops && blockEntity.world != null && net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld())) {
             ItemStack vat = VatData.write(template, tank);
             if (vat == null) throw new IllegalStateException("Vat definition unavailable; cannot preserve fluid");
             location().getWorld().dropItem(location().add(.5, .5, .5), vat);

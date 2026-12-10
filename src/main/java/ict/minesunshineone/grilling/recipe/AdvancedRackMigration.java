@@ -15,7 +15,7 @@ public final class AdvancedRackMigration {
     public static int apply(Path pack) throws IOException {
         Path root=pack.toRealPath(),logical=root.resolve("configuration/furniture/decorations.yml");if(!Files.exists(logical))return 0;
         Path file=logical.toRealPath();if(!file.startsWith(root))throw new IOException("Rack migration points outside pack");
-        byte[] original=Files.readAllBytes(file);var yaml=ict.minesunshineone.kaleidoscope.util.CeYaml.load(new String(original,StandardCharsets.UTF_8));
+        byte[] original=Files.readAllBytes(file);var yaml=net.kaleidoscope.lib.util.CeYaml.load(new String(original,StandardCharsets.UTF_8));
         String item="items."+AdvancedRackData.ID;var behavior=yaml.getConfigurationSection(item+".behavior");
         if(behavior==null||yaml.contains(item+".behaviors")||!type(behavior.getString("type",""),"furniture_item"))return 0;
         var furniture=behavior.getConfigurationSection("furniture");if(furniture==null||!type(furniture.getString("behavior.type",""),"simple_storage_furniture"))return 0;

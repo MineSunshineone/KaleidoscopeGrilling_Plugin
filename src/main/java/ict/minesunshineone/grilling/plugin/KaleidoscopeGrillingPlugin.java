@@ -1,208 +1,515 @@
 package ict.minesunshineone.grilling.plugin;
 
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
+import ict.minesunshineone.grilling.api.GrillAutomationApi;
+import ict.minesunshineone.grilling.api.OilPressApi;
+import ict.minesunshineone.grilling.block.behavior.AdvancedRackBehavior;
+import ict.minesunshineone.grilling.block.behavior.GrillBehavior;
+import ict.minesunshineone.grilling.block.behavior.GrillingCropBehavior;
+import ict.minesunshineone.grilling.block.behavior.GrillingShapes;
+import ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior;
+import ict.minesunshineone.grilling.block.behavior.OilApplianceBehavior;
+import ict.minesunshineone.grilling.block.behavior.OilPotBehavior;
+import ict.minesunshineone.grilling.block.behavior.PepperLeavesBehavior;
+import ict.minesunshineone.grilling.block.behavior.PepperLogBehavior;
+import ict.minesunshineone.grilling.block.behavior.PepperSaplingBehavior;
+import ict.minesunshineone.grilling.block.behavior.SeasoningBottleBehavior;
+import ict.minesunshineone.grilling.block.behavior.SkewerBookBehavior;
+import ict.minesunshineone.grilling.block.behavior.SkewerPlateBehavior;
+import ict.minesunshineone.grilling.block.entity.BookSupportPhysics;
 import ict.minesunshineone.grilling.block.entity.GrillController;
+import ict.minesunshineone.grilling.block.entity.OilPotController;
 import ict.minesunshineone.grilling.block.entity.OilPressController;
 import ict.minesunshineone.grilling.block.entity.VatController;
-import ict.minesunshineone.grilling.item.GrillingListener;
-import ict.minesunshineone.grilling.item.SkewerEating;
-import ict.minesunshineone.grilling.recipe.SkewerRecipes;
-import ict.minesunshineone.grilling.recipe.SeasoningIngredients;
-import ict.minesunshineone.grilling.item.SeasoningListener;
-import ict.minesunshineone.grilling.item.SeasoningItemBehavior;
-import ict.minesunshineone.grilling.block.behavior.SeasoningBottleBehavior;
-import ict.minesunshineone.grilling.block.behavior.OilPotBehavior;
-import ict.minesunshineone.grilling.item.OilPotListener;
-import ict.minesunshineone.grilling.recipe.OilProfiles;
+import ict.minesunshineone.grilling.block.entity.render.GrillAmbience;
+import ict.minesunshineone.grilling.block.entity.render.NativeOilParticles;
 import ict.minesunshineone.grilling.compat.CookeryIntegration;
+import ict.minesunshineone.grilling.compat.CookeryVinegar;
+import ict.minesunshineone.grilling.crop.GrassSeedDrops;
+import ict.minesunshineone.grilling.crop.GrassSeedLoot;
+import ict.minesunshineone.grilling.crop.NativeTreeCapture;
+import ict.minesunshineone.grilling.crop.PlantNeighborhoods;
+import ict.minesunshineone.grilling.effect.GrillingEffects;
+import ict.minesunshineone.grilling.fluid.NativeOilWorld;
+import ict.minesunshineone.grilling.item.AdvancedRackItemBehavior;
+import ict.minesunshineone.grilling.item.AdvancedRackListener;
+import ict.minesunshineone.grilling.item.AdvancedRackShortcuts;
+import ict.minesunshineone.grilling.item.GrillActions;
+import ict.minesunshineone.grilling.item.GrillingAdvancements;
+import ict.minesunshineone.grilling.item.GrillingFoodTooltips;
+import ict.minesunshineone.grilling.item.GrillingListener;
+import ict.minesunshineone.grilling.item.HotFoodBadgeClock;
 import ict.minesunshineone.grilling.item.HotFoodConsumption;
 import ict.minesunshineone.grilling.item.HotFoodMaintenance;
+import ict.minesunshineone.grilling.item.KnifeSources;
+import ict.minesunshineone.grilling.item.MachineHud;
+import ict.minesunshineone.grilling.item.NativeOilBucketBehavior;
+import ict.minesunshineone.grilling.item.OilApplianceItemBehavior;
+import ict.minesunshineone.grilling.item.OilApplianceListener;
+import ict.minesunshineone.grilling.item.OilDispenser;
+import ict.minesunshineone.grilling.item.OilPotListener;
+import ict.minesunshineone.grilling.item.OilResidueBehavior;
+import ict.minesunshineone.grilling.item.SeasoningItemBehavior;
+import ict.minesunshineone.grilling.item.SeasoningListener;
+import ict.minesunshineone.grilling.item.SeasoningUse;
+import ict.minesunshineone.grilling.item.SkewerBookTooltips;
+import ict.minesunshineone.grilling.item.SkewerBookUse;
+import ict.minesunshineone.grilling.item.SkewerEating;
 import ict.minesunshineone.grilling.item.SkewerPlateEating;
 import ict.minesunshineone.grilling.item.SkewerPlateItemBehavior;
 import ict.minesunshineone.grilling.item.SkewerPlateListener;
-import ict.minesunshineone.grilling.block.behavior.SkewerPlateBehavior;
+import ict.minesunshineone.grilling.item.SweetPotatoPowder;
+import ict.minesunshineone.grilling.item.WeddingCandy;
+import ict.minesunshineone.grilling.recipe.AdvancedRackItems;
+import ict.minesunshineone.grilling.recipe.AdvancedRackMigration;
+import ict.minesunshineone.grilling.recipe.ApplianceMigration;
+import ict.minesunshineone.grilling.recipe.BowlFoodMigration;
+import ict.minesunshineone.grilling.recipe.ClearSeasoningCrafting;
+import ict.minesunshineone.grilling.recipe.ClearSeasoningMigration;
+import ict.minesunshineone.grilling.recipe.ColdHouttuyniaRecipe;
+import ict.minesunshineone.grilling.recipe.OilPressToolMigration;
+import ict.minesunshineone.grilling.recipe.OilProfiles;
+import ict.minesunshineone.grilling.recipe.SeasoningIngredients;
+import ict.minesunshineone.grilling.recipe.SkewerBookRecipe;
+import ict.minesunshineone.grilling.recipe.SkewerRecipes;
+import ict.minesunshineone.grilling.recipe.SkewerVisualMigration;
+import ict.minesunshineone.grilling.recipe.SkewerVisuals;
+import ict.minesunshineone.grilling.recipe.VatFluids;
+import ict.minesunshineone.grilling.worldgen.FortressWartReplacement;
+import ict.minesunshineone.grilling.worldgen.PepperWorldgen;
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import net.kaleidoscope.lib.block.NativeShapeUnload;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.consumption.ConsumptionGuards;
+import net.kaleidoscope.lib.consumption.ConsumptionService;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.util.DeferredItemReturns;
+import net.kyori.adventure.text.Component;
+import net.momirealms.craftengine.bukkit.item.behavior.FurnitureItemBehavior;
+import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
+import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviors;
-import net.momirealms.craftengine.core.item.behavior.ItemBehaviors;
-import net.momirealms.craftengine.core.util.Key;
-import net.momirealms.craftengine.core.plugin.context.*;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
-import ict.minesunshineone.grilling.effect.GrillingEffects;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.entity.furniture.behavior.FurnitureBehaviors;
+import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.item.behavior.ItemBehaviors;
+import net.momirealms.craftengine.core.loot.function.LootFunctions;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.plugin.config.template.argument.TemplateArguments;
+import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.libraries.antigrieflib.Flag;
+import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.RayTraceResult;
 
-public final class KaleidoscopeGrillingPlugin extends AddonPlugin implements java.util.function.Function<String, Object> {
-    @Override public Object apply(String name) {
-        if (!"ictClearHeavyMetalPoisoning".equals(name) || !isEnabled() || effects == null) return null;
-        java.util.function.Consumer<org.bukkit.entity.LivingEntity> clear = effects::clearHeavyMetalPoisoning;
-        return clear;
-    }
-    private ict.minesunshineone.grilling.item.WeddingCandy weddingCandy;
-    public ict.minesunshineone.grilling.item.WeddingCandy weddingCandy(){return weddingCandy;}
-    private ict.minesunshineone.grilling.item.GrillingAdvancements advancements;
-    public ict.minesunshineone.grilling.item.GrillingAdvancements advancements(){return advancements;}
-    private ict.minesunshineone.grilling.block.entity.BookSupportPhysics bookSupport;
-    public ict.minesunshineone.grilling.block.entity.BookSupportPhysics bookSupport(){return bookSupport;}
+public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
+    private WeddingCandy weddingCandy;
+    private GrillingAdvancements advancements;
+    private BookSupportPhysics bookSupport;
     private GrillingEffects effects;
-    private ict.minesunshineone.grilling.item.KnifeSources knifeSources;
-    private ict.minesunshineone.grilling.crop.GrassSeedDrops grassSeedDrops;
-    public ict.minesunshineone.grilling.item.KnifeSources knifeSources(){return knifeSources;}
-    private ict.minesunshineone.grilling.worldgen.FortressWartReplacement fortressWart;
-    private ict.minesunshineone.grilling.fluid.NativeOilWorld worldOils;
-    public boolean worldOilsReady(){return worldOils!=null&&worldOils.ready();}
-    public boolean worldOilsRecovering(){return worldOils!=null&&worldOils.recovering();}
-    private ict.minesunshineone.grilling.block.entity.render.NativeOilParticles oilParticles;
-    public ict.minesunshineone.grilling.block.entity.render.NativeOilParticles oilParticles(){return oilParticles;}
+    private KnifeSources knifeSources;
+    private GrassSeedDrops grassSeedDrops;
+    private FortressWartReplacement fortressWart;
+    private NativeOilWorld worldOils;
+    private NativeOilParticles oilParticles;
     private SkewerRecipes skewers;
     private SkewerEating skewerEating;
-    private volatile ict.minesunshineone.grilling.item.SkewerBookTooltips bookTooltips;
-    private ict.minesunshineone.grilling.item.GrillingFoodTooltips foodTooltips;
-    public ict.minesunshineone.grilling.item.SkewerBookTooltips bookTooltips(){return bookTooltips;}
-    public ict.minesunshineone.grilling.item.HotFoodBadgeClock itemClock(net.momirealms.craftengine.core.entity.player.Player player){return hotFoodStorage==null?null:hotFoodStorage.itemClock(player);}
-    private ict.minesunshineone.kaleidoscope.block.NativeShapeUnload shapeUnload;
-    public SkewerEating skewerEating(){return skewerEating;}
-    private ict.minesunshineone.grilling.block.entity.render.GrillAmbience grillAmbience;
-    public ict.minesunshineone.grilling.block.entity.render.GrillAmbience grillAmbience(){return grillAmbience;}
-    private ict.minesunshineone.grilling.recipe.SkewerVisuals skewerVisuals;
-    public ict.minesunshineone.grilling.recipe.SkewerVisuals skewerVisuals(){return skewerVisuals;}
-    private ict.minesunshineone.grilling.recipe.ColdHouttuyniaRecipe coldHouttuynia;
+    private volatile SkewerBookTooltips bookTooltips;
+    private GrillingFoodTooltips foodTooltips;
+    private NativeShapeUnload shapeUnload;
+    private GrillAmbience grillAmbience;
+    private SkewerVisuals skewerVisuals;
+    private ColdHouttuyniaRecipe coldHouttuynia;
     private SeasoningIngredients seasonings;
     private OilProfiles oils;
-    private ict.minesunshineone.grilling.recipe.VatFluids vatFluids;
-    public ict.minesunshineone.grilling.recipe.VatFluids vatFluids() { return vatFluids; }
+    private VatFluids vatFluids;
     private CookeryIntegration cookery;
     private HotFoodConsumption hotFood;
-    private ict.minesunshineone.grilling.item.SeasoningUse seasoningUse;
-    public ict.minesunshineone.grilling.item.SeasoningUse seasoningUse(){return seasoningUse;}
-    private ict.minesunshineone.grilling.item.GrillActions grillActions;
-    public ict.minesunshineone.grilling.item.GrillActions grillActions(){return grillActions;}
-    private ict.minesunshineone.kaleidoscope.util.DeferredItemReturns foodReturns;
-    public ict.minesunshineone.kaleidoscope.util.DeferredItemReturns foodReturns(){return foodReturns;}
+    private SeasoningUse seasoningUse;
+    private GrillActions grillActions;
+    private DeferredItemReturns foodReturns;
     private volatile HotFoodMaintenance hotFoodStorage;
-    private ict.minesunshineone.grilling.block.behavior.GrillingShapes grillingShapes;
-    private ict.minesunshineone.grilling.worldgen.PepperWorldgen pepperWorldgen;
-    private ict.minesunshineone.grilling.crop.PlantNeighborhoods plantNeighborhoods;
-    public ict.minesunshineone.grilling.crop.PlantNeighborhoods plantNeighborhoods(){return plantNeighborhoods;}
-    private ict.minesunshineone.grilling.crop.NativeTreeCapture.Guard treeCaptures;
-    public ict.minesunshineone.grilling.crop.NativeTreeCapture.Guard treeCaptures(){return treeCaptures;}
+    private GrillingShapes grillingShapes;
+    private PepperWorldgen pepperWorldgen;
+    private PlantNeighborhoods plantNeighborhoods;
+    private NativeTreeCapture.Guard treeCaptures;
     private SkewerPlateEating plateEating;
-    private ict.minesunshineone.grilling.item.SweetPotatoPowder sweetPotatoPowder;
-    private ict.minesunshineone.grilling.item.GrillingItemFinishBridge itemFinish;
-    private ict.minesunshineone.grilling.recipe.NativeSkewerBookRemainder bookRemainders;
-    private final java.util.function.Function<Object,Object> bookRemainderHandler=stack->ict.minesunshineone.grilling.recipe.SkewerBookRecipe.nativeRemainder(this,stack);
-    public java.util.function.Function<Object,Object> ictSkewerBookRemainderHandler(){return bookRemainderHandler;}
-    private ict.minesunshineone.grilling.recipe.AdvancedRackItems rackItems;
-    private ict.minesunshineone.grilling.item.AdvancedRackShortcuts rackShortcuts;
-    public ict.minesunshineone.grilling.recipe.AdvancedRackItems rackItems(){return rackItems;}
-    public ict.minesunshineone.grilling.item.AdvancedRackShortcuts rackShortcuts(){return rackShortcuts;}
-    public java.util.function.BiFunction<org.bukkit.entity.LivingEntity, Object, Object> ictItemFinishHandler() {
-        return plateEating==null||seasoningUse==null||sweetPotatoPowder==null||!isEnabled()?null:(actor,stack)->{
-            Object result=sweetPotatoPowder.finishNative(actor,stack);
-            if(result==null)result=seasoningUse.finishNative(actor,stack);
-            return result==null?plateEating.finish(actor,stack):result;
-        };
+    private SweetPotatoPowder sweetPotatoPowder;
+    private AutoCloseable bookRemainders;
+    private AdvancedRackItems rackItems;
+    private AdvancedRackShortcuts rackShortcuts;
+
+    public WeddingCandy weddingCandy() {
+        return this.weddingCandy;
     }
-    public boolean cookeryTable(net.momirealms.craftengine.core.block.ImmutableBlockState state) { return cookery != null && cookery.table(state); }
-    public java.util.function.BiFunction<String, Object[], Object> ictHotFoodStorageHandler() {
-        return hotFoodStorage == null || !isEnabled() || !getConfig().getBoolean("hot-food.smelted-food", false) ? null : hotFoodStorage::handle;
+
+    public GrillingAdvancements advancements() {
+        return this.advancements;
     }
-    public java.util.function.BiFunction<String, Object[], Object> ictHotFoodUseHandler() { return hotFood == null || !isEnabled() ? null : hotFood::handle; }
-    public java.util.function.BiFunction<Object, Object, Object> ictCookeryControllerFactory() { return cookery == null ? null : cookery::wrap; }
-    public java.util.function.BiFunction<Object, Object, Object> ictCookeryOilCapture() { return cookery == null ? null : cookery::captureOil; }
-    public java.util.function.Consumer<Object> ictCookeryReset() { return cookery == null ? null : cookery::reset; }
-    public java.util.function.BiFunction<Object, Object, Object> ictCookeryServe() { return cookery == null ? null : cookery::serveItem; }
-    public java.util.function.Function<Object,Object> ictCookeryChopCapture(){return cookery==null||!isEnabled()?null:cookery::captureChop;}
-    public java.util.function.Function<Object[],Object> ictCookeryChopSound(){return cookery==null||!isEnabled()?null:cookery::choppingSound;}
-    public java.util.function.BiFunction<Object,Object[],Object> ictCookeryIngredientUse(){return cookery==null||!isEnabled()?null:cookery::ingredientUse;}
-    public java.util.function.BiFunction<Object,String,Boolean> ictCookeryIngredientGuard(){return cookery==null||!isEnabled()?null:ict.minesunshineone.grilling.compat.CookeryIngredientTransfers::guarded;}
-    public java.util.function.Function<net.momirealms.craftengine.core.util.Key,net.momirealms.craftengine.core.util.Key> ictCookeryIngredientKey(){return cookery==null||!isEnabled()?null:ict.minesunshineone.grilling.compat.CookeryVinegar::canonical;}
-    public java.util.function.Function<java.util.List<net.momirealms.craftengine.core.util.Key>,java.util.List<net.momirealms.craftengine.core.util.Key>> ictCookeryIngredientKeys(){return cookery==null||!isEnabled()?null:ict.minesunshineone.grilling.compat.CookeryVinegar::normalize;}
-    public java.util.function.BiFunction<Object,Object[],Object> ictCookeryRecipeUse(){return cookery==null||!isEnabled()||!getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")||!getServer().getPluginManager().isPluginEnabled("CraftEngine")?null:cookery::recipeUse;}
-    public java.util.function.Function<Object[],Object> ictCookeryChopRecipe(){return cookery==null||!isEnabled()?null:cookery::choppingRecipe;}
-    public OilProfiles oils() { return oils; }
-    public SeasoningIngredients seasonings() { return seasonings; }
-    public SkewerRecipes skewers() { return skewers; }
-    public GrillingEffects effects() { return effects; }
-    public Runnable ictDragonHealthSave(org.bukkit.entity.LivingEntity entity){return effects==null?null:effects.prepareHealthSave(entity);}
-    public ict.minesunshineone.grilling.item.MachineHud machineHud(){return hotFoodStorage==null?null:hotFoodStorage.machineHud();}
-    @Override protected boolean executeCommand(org.bukkit.command.CommandSender sender,String label,String[] args){
-        if(args.length>0&&args[0].equalsIgnoreCase("grill")){
-            if(args.length!=2||!args[1].equalsIgnoreCase("unlock")&&!args[1].equalsIgnoreCase("unlockall")){sender.sendMessage("/"+label+" grill unlock|unlockall");return true;}
-            if(args[1].equalsIgnoreCase("unlockall")){
-                if(!sender.hasPermission("kaleidoscope_grilling.admin")){sender.sendMessage("你没有执行此命令的权限");return true;}
-                ict.minesunshineone.grilling.api.GrillAutomationApi.forceUnlockAll().thenAccept(count->{if(!isEnabled())return;var message=net.kyori.adventure.text.Component.translatable("command.kaleidoscope_grilling.grill.unlock_all",net.kyori.adventure.text.Component.text(count));if(sender instanceof org.bukkit.entity.Player player)player.getScheduler().run(this,task->player.sendMessage(message),null);else sender.sendMessage("已解除 "+count+" 个烧烤架的自动化占用");});return true;
-            }
-            if(!(sender instanceof org.bukkit.entity.Player player)){sender.sendMessage("该命令需要玩家执行");return true;}
-            player.getScheduler().run(this,task->{var hit=player.rayTraceBlocks(6,org.bukkit.FluidCollisionMode.NEVER);var block=hit==null?null:hit.getHitBlock();String key="not_found";
-                if(block!=null){var at=block.getLocation();var origin=player.getLocation();var original=ict.minesunshineone.grilling.api.OilPressApi.controller(at,GrillController.class);var snapshot=ict.minesunshineone.grilling.api.GrillAutomationApi.snapshot(at);if(snapshot!=null&&net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine.instance().antiGriefProvider().test(player,net.momirealms.craftengine.libraries.antigrieflib.Flag.INTERACT,at)&&org.bukkit.Bukkit.isOwnedByCurrentRegion(player)&&player.isValid()&&origin.equals(player.getLocation())&&ict.minesunshineone.grilling.api.OilPressApi.controller(at,GrillController.class)==original)key=ict.minesunshineone.grilling.api.GrillAutomationApi.forceUnlock(at)?"unlocked":"not_locked";}
-                player.sendActionBar(net.kyori.adventure.text.Component.translatable("command.kaleidoscope_grilling.grill."+key));
-            },null);return true;
+
+    public BookSupportPhysics bookSupport() {
+        return this.bookSupport;
+    }
+
+    public KnifeSources knifeSources() {
+        return this.knifeSources;
+    }
+
+    public boolean worldOilsReady() {
+        return this.worldOils != null && this.worldOils.ready();
+    }
+
+    public boolean worldOilsRecovering() {
+        return this.worldOils != null && this.worldOils.recovering();
+    }
+
+    public NativeOilParticles oilParticles() {
+        return this.oilParticles;
+    }
+
+    public SkewerBookTooltips bookTooltips() {
+        return this.bookTooltips;
+    }
+
+    public HotFoodBadgeClock itemClock(net.momirealms.craftengine.core.entity.player.Player player) {
+        return this.hotFoodStorage == null ? null : this.hotFoodStorage.itemClock(player);
+    }
+
+    public SkewerEating skewerEating() {
+        return this.skewerEating;
+    }
+
+    public GrillAmbience grillAmbience() {
+        return this.grillAmbience;
+    }
+
+    public SkewerVisuals skewerVisuals() {
+        return this.skewerVisuals;
+    }
+
+    public VatFluids vatFluids() {
+        return this.vatFluids;
+    }
+
+    public SeasoningUse seasoningUse() {
+        return this.seasoningUse;
+    }
+
+    public GrillActions grillActions() {
+        return this.grillActions;
+    }
+
+    public DeferredItemReturns foodReturns() {
+        return this.foodReturns;
+    }
+
+    public PlantNeighborhoods plantNeighborhoods() {
+        return this.plantNeighborhoods;
+    }
+
+    public NativeTreeCapture.Guard treeCaptures() {
+        return this.treeCaptures;
+    }
+
+    public AdvancedRackItems rackItems() {
+        return this.rackItems;
+    }
+
+    public AdvancedRackShortcuts rackShortcuts() {
+        return this.rackShortcuts;
+    }
+
+    public boolean cookeryTable(ImmutableBlockState state) {
+        return this.cookery != null && this.cookery.table(state);
+    }
+
+    public OilProfiles oils() {
+        return this.oils;
+    }
+
+    public SeasoningIngredients seasonings() {
+        return this.seasonings;
+    }
+
+    public SkewerRecipes skewers() {
+        return this.skewers;
+    }
+
+    @Override
+    public GrillingEffects effects() {
+        return this.effects;
+    }
+
+    public MachineHud machineHud() {
+        return this.hotFoodStorage == null ? null : this.hotFoodStorage.machineHud();
+    }
+
+    private ItemStack handleItemFinishReplacement(LivingEntity actor, ItemStack stack) {
+        if (!isEnabled() || this.sweetPotatoPowder == null || this.seasoningUse == null || this.plateEating == null) {
+            return null;
         }
-        if(args.length>0&&args[0].equalsIgnoreCase("hud")){
-            if(!(sender instanceof org.bukkit.entity.Player player)){sender.sendMessage("该命令需要玩家执行");return true;}
-            if(args.length!=2||!args[1].equalsIgnoreCase("on")&&!args[1].equalsIgnoreCase("off")){sender.sendMessage("/"+label+" hud <on|off>");return true;}
-            boolean enabled=args[1].equalsIgnoreCase("on");player.getScheduler().run(this,task->{var hud=machineHud();if(hud!=null){hud.enabled(player,enabled);player.sendMessage(net.kyori.adventure.text.Component.translatable("hud.kaleidoscope_grilling.ce."+(enabled?"enabled":"disabled")));}},null);return true;
+        ItemStack result = this.sweetPotatoPowder.finish(actor, stack);
+        if (result == null) {
+            result = this.seasoningUse.finish(actor, stack);
         }
-        boolean result=super.executeCommand(sender,label,args);if(args.length==0)sender.sendMessage("/"+label+" hud <on|off>");return result;
+        return result == null ? this.plateEating.finish(actor, stack) : result;
     }
-    @Override protected java.util.List<String> completeCommand(org.bukkit.command.CommandSender sender,String[] args){
-        if(args.length==1)return java.util.stream.Stream.concat(super.completeCommand(sender,args).stream(),java.util.stream.Stream.of("hud","grill")).filter(value->value.startsWith(args[0])).distinct().toList();
-        if(args.length==2&&args[0].equalsIgnoreCase("grill"))return java.util.List.of("unlock","unlockall").stream().filter(value->value.startsWith(args[1])).toList();
-        if(args.length==2&&args[0].equalsIgnoreCase("hud"))return java.util.List.of("on","off").stream().filter(value->value.startsWith(args[1])).toList();return super.completeCommand(sender,args);
-    }
-    @Override protected void additionalStatus(org.bukkit.command.CommandSender sender) {
-        sender.sendMessage("麻木已接状态/时长/图标；原版客户端的24像素准星环移尚未还原，按部分支持统计");
-        if(worldOils!=null)sender.sendMessage("油液原生状态就绪="+worldOils.ready()+", 推动/运动/坠落/物品浮力/呼吸/游泳状态/寻路处理就绪="+worldOils.entityPhysicsReady()+"；下潜输入/玩家预测仍未完成");
-        if(pepperWorldgen!=null)sender.sendMessage("花椒森林生成配置="+pepperWorldgen.profileCount()+", 原生植被阶段就绪="+pepperWorldgen.generationReady());
-    }
-    @Override public void onLoad() {
-        super.onLoad();
-        net.momirealms.craftengine.core.plugin.config.template.argument.TemplateArguments.register(Key.of("kaleidoscope_grilling:tavern_enabled"),section->(node,arguments)->getServer().getPluginManager().isPluginEnabled("KaleidoscopeTavernPlugin"));
-        // AIR makes the kitchen's conditional parser skip this recipe without stopping other recipes.
-        net.momirealms.craftengine.core.plugin.config.template.argument.TemplateArguments.register(Key.of("kaleidoscope_grilling:tavern_vinegar"),section->(node,arguments)->getServer().getPluginManager().isPluginEnabled("KaleidoscopeTavernPlugin")?"kaleidoscope_tavern:vinegar|kaleidoscope_grilling:vinegar_ingredient":"minecraft:air");
-        ict.minesunshineone.kaleidoscope.util.ConsumptionGuards.register(namespace(),getName());
-        ict.minesunshineone.grilling.recipe.ClearSeasoningCrafting.register(this);
+
+    private static AutoCloseable installBookRemainders(Function<Object, Object> handler) {
         try {
-            if(ict.minesunshineone.grilling.recipe.OilPressToolMigration.apply(getDataFolder().toPath().resolve("config.yml"))){reloadConfig();getLogger().info("Updated default press tools to source item tag; original configuration bytes backed up.");}
-            int clearRecipes=ict.minesunshineone.grilling.recipe.ClearSeasoningMigration.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("pack.zip"));
-            if(clearRecipes>0)getLogger().info("Updated "+clearRecipes+" canonical legacy recipes; original bytes backed up.");
-            int cold=ict.minesunshineone.grilling.recipe.ApplianceMigration.restoreSourceColdHouttuynia(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("pack.zip"));
-            if(cold>0)getLogger().info("Restored four-slot cold houttuynia without a bowl remainder: "+cold+" stock files updated.");
-            int migrated = ict.minesunshineone.grilling.recipe.BowlFoodMigration.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace()));
-            if (migrated > 0) getLogger().info("Updated bowl rules in " + migrated + " CE files; original bytes preserved in .pre-bowl-fix backups.");
-            int racks=ict.minesunshineone.grilling.recipe.AdvancedRackMigration.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()));
-            if(racks>0)getLogger().info("Updated advanced rack placement; old GUI furniture and byte-exact backup retained.");
-            int threading=ict.minesunshineone.grilling.recipe.ApplianceMigration.threading(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("migrations/threading_legacy.yml"));
-            if(threading>0)getLogger().info("Removed "+threading+" canonical prototype workbench skewers; offhand/recipe-book production and original configuration backups retained.");
-            int cooking=ict.minesunshineone.grilling.recipe.ApplianceMigration.cooking(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("migrations/cooking_legacy.yml"));
-            if(cooking>0)getLogger().info("Removed "+cooking+" canonical prototype cooking definitions; source exact/fuzzy recipes installed and original bytes backed up.");
-            int stockpotBuckets=ict.minesunshineone.grilling.recipe.ApplianceMigration.sourceStockpotBuckets(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("pack.zip"));
-            if(stockpotBuckets>0)getLogger().info("Updated "+stockpotBuckets+" default source stockpot configurations to bucket IDs; original bytes backed up.");
-            int appliances=ict.minesunshineone.grilling.recipe.ApplianceMigration.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("pack.zip"));
-            int models=ict.minesunshineone.grilling.recipe.SkewerVisualMigration.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),getResource("pack.zip"));
-            if(models>0)getLogger().info("Upgraded "+models+" source skewer model nodes; preserved pre-skewer-models backups.");
-            if(appliances>0)getLogger().info("Updated legacy grill/native appliance definitions; original configuration backup retained.");
-            int guards=ict.minesunshineone.kaleidoscope.util.ConsumptionGuards.apply(getDataFolder().toPath().getParent().resolve("CraftEngine/resources/"+namespace()),java.util.Set.of(namespace()),namespace());
-            if(guards>0)getLogger().info("Protected "+guards+" Java-backed consumables with CE provider guards; original files backed up.");
-        } catch (java.io.IOException error) { throw new IllegalStateException("Cannot migrate Grilling configuration; original files or backups preserved", error); }
-        if(!getServer().getWorlds().isEmpty())throw new IllegalStateException("Native oil registration requires a cold server start before worlds load");
-        try{worldOils=new ict.minesunshineone.grilling.fluid.NativeOilWorld(ict.minesunshineone.grilling.fluid.NativeOilRegistry.register(net.minecraft.world.level.material.Fluid.class.getClassLoader()));}
-        catch(ReflectiveOperationException error){throw new IllegalStateException("Cannot register native world oils",error);}
+            Class<?> compat = Class.forName("ict.minesunshineone.grilling.recipe.compat.NativeSkewerBookRemainderCompat");
+            Constructor<?> ctor = compat.getConstructor(Function.class);
+            return (AutoCloseable) ctor.newInstance(handler);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot install NativeSkewerBookRemainderCompat", error);
+        }
+    }
+
+    private static void ensurePepperTypesRegistered() {
+        try {
+            Class<?> compat = Class.forName("ict.minesunshineone.grilling.worldgen.compat.NativePepperTypes");
+            Method register = compat.getMethod("register");
+            register.invoke(null);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot register native pepper worldgen types", error);
+        }
+    }
+
+    @Override
+    protected boolean executeCommand(CommandSender sender, String label, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("grill")) {
+            if (args.length != 2 || (!args[1].equalsIgnoreCase("unlock") && !args[1].equalsIgnoreCase("unlockall"))) {
+                sender.sendMessage("/" + label + " grill unlock|unlockall");
+                return true;
+            }
+            if (args[1].equalsIgnoreCase("unlockall")) {
+                if (!sender.hasPermission("kaleidoscope_grilling.admin")) {
+                    sender.sendMessage("你没有执行此命令的权限");
+                    return true;
+                }
+                GrillAutomationApi.forceUnlockAll().thenAccept(count -> {
+                    if (!isEnabled()) {
+                        return;
+                    }
+                    Component message = Component.translatable("command.kaleidoscope_grilling.grill.unlock_all", Component.text(count));
+                    if (sender instanceof Player player) {
+                        player.getScheduler().run(this, task -> player.sendMessage(message), null);
+                    } else {
+                        sender.sendMessage("已解除 " + count + " 个烧烤架的自动化占用");
+                    }
+                });
+                return true;
+            }
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("该命令需要玩家执行");
+                return true;
+            }
+            player.getScheduler().run(this, task -> {
+                RayTraceResult hit = player.rayTraceBlocks(6, FluidCollisionMode.NEVER);
+                Block block = hit == null ? null : hit.getHitBlock();
+                String key = "not_found";
+                if (block != null) {
+                    Location at = block.getLocation();
+                    Location origin = player.getLocation();
+                    GrillController original = OilPressApi.controller(at, GrillController.class);
+                    GrillAutomationApi.Snapshot snapshot = GrillAutomationApi.snapshot(at);
+                    if (snapshot != null
+                            && BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, at)
+                            && Bukkit.isOwnedByCurrentRegion(player)
+                            && player.isValid()
+                            && origin.equals(player.getLocation())
+                            && OilPressApi.controller(at, GrillController.class) == original) {
+                        key = GrillAutomationApi.forceUnlock(at) ? "unlocked" : "not_locked";
+                    }
+                }
+                player.sendActionBar(Component.translatable("command.kaleidoscope_grilling.grill." + key));
+            }, null);
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("hud")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("该命令需要玩家执行");
+                return true;
+            }
+            if (args.length != 2 || (!args[1].equalsIgnoreCase("on") && !args[1].equalsIgnoreCase("off"))) {
+                sender.sendMessage("/" + label + " hud <on|off>");
+                return true;
+            }
+            boolean enabled = args[1].equalsIgnoreCase("on");
+            player.getScheduler().run(this, task -> {
+                MachineHud hud = machineHud();
+                if (hud != null) {
+                    hud.enabled(player, enabled);
+                    player.sendMessage(Component.translatable("hud.kaleidoscope_grilling.ce." + (enabled ? "enabled" : "disabled")));
+                }
+            }, null);
+            return true;
+        }
+        boolean result = super.executeCommand(sender, label, args);
+        if (args.length == 0) {
+            sender.sendMessage("/" + label + " hud <on|off>");
+        }
+        return result;
+    }
+
+    @Override
+    protected List<String> completeCommand(CommandSender sender, String[] args) {
+        if (args.length == 1) {
+            return Stream.concat(super.completeCommand(sender, args).stream(), Stream.of("hud", "grill"))
+                    .filter(value -> value.startsWith(args[0]))
+                    .distinct()
+                    .toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("grill")) {
+            return List.of("unlock", "unlockall").stream().filter(value -> value.startsWith(args[1])).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("hud")) {
+            return List.of("on", "off").stream().filter(value -> value.startsWith(args[1])).toList();
+        }
+        return super.completeCommand(sender, args);
+    }
+
+    @Override
+    protected void additionalStatus(CommandSender sender) {
+        sender.sendMessage("麻木已接状态/时长/图标；原版客户端的24像素准星环移尚未还原，按部分支持统计");
+        if (this.worldOils != null) {
+            sender.sendMessage("油液原生状态就绪=" + this.worldOils.ready()
+                    + ", 推动/运动/坠落/物品浮力/呼吸/游泳状态/寻路处理就绪=" + this.worldOils.entityPhysicsReady()
+                    + "；下潜输入/玩家预测仍未完成");
+        }
+        if (this.pepperWorldgen != null) {
+            sender.sendMessage("花椒森林生成配置=" + this.pepperWorldgen.profileCount()
+                    + ", 原生植被阶段就绪=" + this.pepperWorldgen.generationReady());
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        ensurePepperTypesRegistered();
+        TemplateArguments.register(Key.of("kaleidoscope_grilling:tavern_enabled"),
+                section -> (node, arguments) -> getServer().getPluginManager().isPluginEnabled("KaleidoscopeTavernPlugin"));
+        // AIR makes the kitchen's conditional parser skip this recipe without stopping other recipes.
+        TemplateArguments.register(Key.of("kaleidoscope_grilling:tavern_vinegar"),
+                section -> (node, arguments) -> getServer().getPluginManager().isPluginEnabled("KaleidoscopeTavernPlugin")
+                        ? "kaleidoscope_tavern:vinegar|kaleidoscope_grilling:vinegar_ingredient"
+                        : "minecraft:air");
+        ConsumptionGuards.register(namespace(), getName());
+        ClearSeasoningCrafting.register(this);
+        Path packRoot = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
+        try {
+            if (OilPressToolMigration.apply(getDataFolder().toPath().resolve("config.yml"))) {
+                reloadConfig();
+                getLogger().info("Updated default press tools to source item tag; original configuration bytes backed up.");
+            }
+            int clearRecipes = ClearSeasoningMigration.apply(packRoot, getResource("pack.zip"));
+            if (clearRecipes > 0) {
+                getLogger().info("Updated " + clearRecipes + " canonical legacy recipes; original bytes backed up.");
+            }
+            int cold = ApplianceMigration.restoreSourceColdHouttuynia(packRoot, getResource("pack.zip"));
+            if (cold > 0) {
+                getLogger().info("Restored four-slot cold houttuynia without a bowl remainder: " + cold + " stock files updated.");
+            }
+            int migrated = BowlFoodMigration.apply(packRoot);
+            if (migrated > 0) {
+                getLogger().info("Updated bowl rules in " + migrated + " CE files; original bytes preserved in .pre-bowl-fix backups.");
+            }
+            int racks = AdvancedRackMigration.apply(packRoot);
+            if (racks > 0) {
+                getLogger().info("Updated advanced rack placement; old GUI furniture and byte-exact backup retained.");
+            }
+            int threading = ApplianceMigration.threading(packRoot, getResource("migrations/threading_legacy.yml"));
+            if (threading > 0) {
+                getLogger().info("Removed " + threading + " canonical prototype workbench skewers; offhand/recipe-book production and original configuration backups retained.");
+            }
+            int cooking = ApplianceMigration.cooking(packRoot, getResource("migrations/cooking_legacy.yml"));
+            if (cooking > 0) {
+                getLogger().info("Removed " + cooking + " canonical prototype cooking definitions; source exact/fuzzy recipes installed and original bytes backed up.");
+            }
+            int stockpotBuckets = ApplianceMigration.sourceStockpotBuckets(packRoot, getResource("pack.zip"));
+            if (stockpotBuckets > 0) {
+                getLogger().info("Updated " + stockpotBuckets + " default source stockpot configurations to bucket IDs; original bytes backed up.");
+            }
+            int appliances = ApplianceMigration.apply(packRoot, getResource("pack.zip"));
+            int models = SkewerVisualMigration.apply(packRoot, getResource("pack.zip"));
+            if (models > 0) {
+                getLogger().info("Upgraded " + models + " source skewer model nodes; preserved pre-skewer-models backups.");
+            }
+            if (appliances > 0) {
+                getLogger().info("Updated legacy grill/native appliance definitions; original configuration backup retained.");
+            }
+            int guards = ConsumptionGuards.apply(packRoot, Set.of(namespace()), namespace());
+            if (guards > 0) {
+                getLogger().info("Protected " + guards + " Java-backed consumables with CE provider guards; original files backed up.");
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot migrate Grilling configuration; original files or backups preserved", error);
+        }
+        if (!getServer().getWorlds().isEmpty()) {
+            throw new IllegalStateException("Native oil registration requires a cold server start before worlds load");
+        }
+        this.worldOils = NativeOilWorld.register();
         if (getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null) {
             // Attach before CE can deserialize kitchen blocks, so supplemental saved data is never discarded.
-            cookery = new CookeryIntegration(this); cookery.installHooks();
+            this.cookery = new CookeryIntegration(this);
+            this.cookery.installHooks();
         }
     }
-    public String namespace() { return "kaleidoscope_grilling"; }
-    public String commandName() { return "kg"; }
-    @Override protected void registerCommands(){
-        registerCommand(commandName(),"烟火配方与管理",java.util.List.of("kgrilling"),new io.papermc.paper.command.brigadier.BasicCommand(){
-            @Override public void execute(io.papermc.paper.command.brigadier.CommandSourceStack source,String[] args){executeCommand(source.getSender(),commandName(),args);}
-            @Override public java.util.Collection<String> suggest(io.papermc.paper.command.brigadier.CommandSourceStack source,String[] args){return completeCommand(source.getSender(),args);}
-        });
-        registerCommand("kgrack","选择附近高级厨具架的仓格并借还物品",new io.papermc.paper.command.brigadier.BasicCommand(){
-            @Override public void execute(io.papermc.paper.command.brigadier.CommandSourceStack source,String[] args){if(source.getSender() instanceof org.bukkit.entity.Player player&&rackShortcuts!=null)rackShortcuts.openNearest(player);else source.getSender().sendMessage("该命令需要玩家执行");}
+
+    @Override
+    public String namespace() {
+        return "kaleidoscope_grilling";
+    }
+
+    @Override
+    public String commandName() {
+        return "kg";
+    }
+
+    @Override
+    protected void registerCommands() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+            event.registrar().register(commandName(), "烟火配方与管理", List.of("kgrilling"), new BasicCommand() {
+                @Override
+                public void execute(CommandSourceStack source, String[] args) {
+                    executeCommand(source.getSender(), commandName(), args);
+                }
+
+                @Override
+                public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                    return completeCommand(source.getSender(), args.length == 0 ? new String[]{""} : args);
+                }
+            });
+            event.registrar().register("kgrack", "选择附近高级厨具架的仓格并借还物品", new BasicCommand() {
+                @Override
+                public void execute(CommandSourceStack source, String[] args) {
+                    if (source.getSender() instanceof Player player && KaleidoscopeGrillingPlugin.this.rackShortcuts != null) {
+                        KaleidoscopeGrillingPlugin.this.rackShortcuts.openNearest(player);
+                    } else {
+                        source.getSender().sendMessage("该命令需要玩家执行");
+                    }
+                }
+            });
         });
     }
+
+    @Override
     public WorkstationController createController(BlockEntity entity, String station) {
         return switch (station) {
             case "grill" -> new GrillController(entity, this);
@@ -211,107 +518,176 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin implements jav
             default -> new WorkstationController(entity, this, station);
         };
     }
+
     @Override
     public void onEnable() {
         super.onEnable();
-        grassSeedDrops=new ict.minesunshineone.grilling.crop.GrassSeedDrops();getServer().getPluginManager().registerEvents(grassSeedDrops,this);
-        getServer().getPluginManager().registerEvents(new ict.minesunshineone.grilling.compat.CookeryVinegar(this),this);
-        sweetPotatoPowder=new ict.minesunshineone.grilling.item.SweetPotatoPowder(this);getServer().getPluginManager().registerEvents(sweetPotatoPowder,this);
-        knifeSources=new ict.minesunshineone.grilling.item.KnifeSources(this);
-        fortressWart=new ict.minesunshineone.grilling.worldgen.FortressWartReplacement(this);
-        oilParticles=new ict.minesunshineone.grilling.block.entity.render.NativeOilParticles(this);getServer().getPluginManager().registerEvents(oilParticles,this);
-        worldOils.installEntityPhysics(getClass().getClassLoader());
-        getServer().getPluginManager().registerEvents(worldOils,this);
-        getServer().getPluginManager().registerEvents(new ict.minesunshineone.grilling.item.OilDispenser(this),this);
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:world_oil"),(block,section)->{
-            Key bucket=section.getNonNullIdentifier("bucket");return new ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior(block,()->net.momirealms.craftengine.core.item.Item.byId(bucket),this);
+        this.grassSeedDrops = new GrassSeedDrops();
+        getServer().getPluginManager().registerEvents(this.grassSeedDrops, this);
+        getServer().getPluginManager().registerEvents(new CookeryVinegar(this), this);
+        this.sweetPotatoPowder = new SweetPotatoPowder(this);
+        getServer().getPluginManager().registerEvents(this.sweetPotatoPowder, this);
+        this.knifeSources = new KnifeSources(this);
+        this.fortressWart = new FortressWartReplacement(this);
+        this.oilParticles = new NativeOilParticles(this);
+        getServer().getPluginManager().registerEvents(this.oilParticles, this);
+        this.worldOils.installEntityPhysics(getClass().getClassLoader());
+        getServer().getPluginManager().registerEvents(this.worldOils, this);
+        getServer().getPluginManager().registerEvents(new OilDispenser(this), this);
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:world_oil"), (block, section) -> {
+            Key bucket = section.getNonNullIdentifier("bucket");
+            return new NativeOilBlockBehavior(block, () -> Item.byId(bucket), this);
         });
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:world_oil_bucket"),(pack,path,id,section)->new ict.minesunshineone.grilling.item.NativeOilBucketBehavior(section.getNonNullIdentifier("block"),this::worldOilsReady,worldOils));
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_residue"),(pack,path,id,section)->new ict.minesunshineone.grilling.item.OilResidueBehavior(()->isEnabled()&&!CraftEngine.instance().isReloading()));
-        effects = new GrillingEffects(this);
-        effects.start();
-        advancements=new ict.minesunshineone.grilling.item.GrillingAdvancements(this);CraftEngine.instance().packManager().registerConfigSectionParser(advancements);
-        weddingCandy=new ict.minesunshineone.grilling.item.WeddingCandy(this);CraftEngine.instance().packManager().registerConfigSectionParser(weddingCandy);
-        rackShortcuts=new ict.minesunshineone.grilling.item.AdvancedRackShortcuts(this);getServer().getPluginManager().registerEvents(rackShortcuts,this);
-        rackItems=new ict.minesunshineone.grilling.recipe.AdvancedRackItems(this);CraftEngine.instance().packManager().registerConfigSectionParser(rackItems);
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"),(block,section)->new ict.minesunshineone.grilling.block.behavior.AdvancedRackBehavior(block,this));
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"),(pack,path,id,section)->new ict.minesunshineone.grilling.item.AdvancedRackItemBehavior(this));
-        grillAmbience=new ict.minesunshineone.grilling.block.entity.render.GrillAmbience(this);getServer().getPluginManager().registerEvents(grillAmbience,this);
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:grill"),(block,section)->new ict.minesunshineone.grilling.block.behavior.GrillBehavior(block,this,section));
-        grillingShapes=new ict.minesunshineone.grilling.block.behavior.GrillingShapes();getServer().getPluginManager().registerEvents(grillingShapes,this);
-        shapeUnload=new ict.minesunshineone.kaleidoscope.block.NativeShapeUnload(grillingShapes::close,worldOils::unload);
-        getServer().getPluginManager().registerEvents(new ict.minesunshineone.grilling.item.AdvancedRackListener(this),this);
-        pepperWorldgen=new ict.minesunshineone.grilling.worldgen.PepperWorldgen(this,fortressWart::decoration);
-        CraftEngine.instance().packManager().registerConfigSectionParser(pepperWorldgen);getServer().getPluginManager().registerEvents(pepperWorldgen,this);pepperWorldgen.install();
-        plantNeighborhoods=new ict.minesunshineone.grilling.crop.PlantNeighborhoods(this);
-        bookSupport=new ict.minesunshineone.grilling.block.entity.BookSupportPhysics(this);getServer().getPluginManager().registerEvents(bookSupport,this);
-        treeCaptures=new ict.minesunshineone.grilling.crop.NativeTreeCapture.Guard(this);getServer().getPluginManager().registerEvents(treeCaptures,this);
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:crop"),(block,section)->new ict.minesunshineone.grilling.block.behavior.GrillingCropBehavior(block,section,this));
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_sapling"), (block,section)->new ict.minesunshineone.grilling.block.behavior.PepperSaplingBehavior(block,section,this));
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_log"), (block,section)->new ict.minesunshineone.grilling.block.behavior.PepperLogBehavior(block));
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_leaves"), (block,section)->new ict.minesunshineone.grilling.block.behavior.PepperLeavesBehavior(block,this));
-        net.momirealms.craftengine.core.loot.function.LootFunctions.register(Key.of("kaleidoscope_grilling:grass_seed"),
-                section -> new ict.minesunshineone.grilling.crop.GrassSeedLoot(section.getFloat("chance", .125f)));
-        skewers = new SkewerRecipes(this);
-        skewerVisuals=new ict.minesunshineone.grilling.recipe.SkewerVisuals(this);CraftEngine.instance().packManager().registerConfigSectionParser(skewerVisuals);
-        coldHouttuynia = new ict.minesunshineone.grilling.recipe.ColdHouttuyniaRecipe(this);
-        ict.minesunshineone.grilling.recipe.SkewerBookRecipe.register(this);
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"), (pack, path, id, section) -> new ict.minesunshineone.grilling.item.SkewerBookUse(this,
-                net.momirealms.craftengine.bukkit.item.behavior.FurnitureItemBehavior.FACTORY.create(pack, path, id, section)));
-        net.momirealms.craftengine.core.entity.furniture.behavior.FurnitureBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"),
-                (definition, section) -> new ict.minesunshineone.grilling.block.behavior.SkewerBookBehavior(definition, this));
-        seasonings = new SeasoningIngredients(this);
-        oils = new OilProfiles(this);
-        vatFluids = new ict.minesunshineone.grilling.recipe.VatFluids(this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(vatFluids);
-        BlockBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (block, section) -> new ict.minesunshineone.grilling.block.behavior.OilApplianceBehavior(block, this, section.getNonEmptyString("station")));
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (pack, path, id, section) -> new ict.minesunshineone.grilling.item.OilApplianceItemBehavior(section.getNonNullIdentifier("block"), this));
-        getServer().getPluginManager().registerEvents(new ict.minesunshineone.grilling.item.OilApplianceListener(this), this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(skewers);
-        CraftEngine.instance().packManager().registerConfigSectionParser(seasonings);
-        CraftEngine.instance().packManager().registerConfigSectionParser(oils);
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:world_oil_bucket"), (pack, path, id, section) ->
+                new NativeOilBucketBehavior(section.getNonNullIdentifier("block"), this::worldOilsReady, this.worldOils));
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_residue"), (pack, path, id, section) ->
+                new OilResidueBehavior(() -> isEnabled() && !CraftEngine.instance().isReloading()));
+        this.effects = new GrillingEffects(this);
+        this.effects.start();
+        this.advancements = new GrillingAdvancements(this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.advancements);
+        this.weddingCandy = new WeddingCandy(this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.weddingCandy);
+        this.rackShortcuts = new AdvancedRackShortcuts(this);
+        getServer().getPluginManager().registerEvents(this.rackShortcuts, this);
+        this.rackItems = new AdvancedRackItems(this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.rackItems);
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (block, section) -> new AdvancedRackBehavior(block, this));
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (pack, path, id, section) -> new AdvancedRackItemBehavior(this));
+        this.grillAmbience = new GrillAmbience(this);
+        getServer().getPluginManager().registerEvents(this.grillAmbience, this);
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:grill"), (block, section) -> new GrillBehavior(block, this, section));
+        this.grillingShapes = new GrillingShapes();
+        getServer().getPluginManager().registerEvents(this.grillingShapes, this);
+        this.shapeUnload = new NativeShapeUnload(this.grillingShapes::close, this.worldOils::unload);
+        getServer().getPluginManager().registerEvents(new AdvancedRackListener(this), this);
+        this.pepperWorldgen = new PepperWorldgen(this, this.fortressWart::decoration);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.pepperWorldgen);
+        getServer().getPluginManager().registerEvents(this.pepperWorldgen, this);
+        this.pepperWorldgen.install();
+        this.plantNeighborhoods = new PlantNeighborhoods(this);
+        this.bookSupport = new BookSupportPhysics(this);
+        getServer().getPluginManager().registerEvents(this.bookSupport, this);
+        this.treeCaptures = new NativeTreeCapture.Guard(this);
+        getServer().getPluginManager().registerEvents(this.treeCaptures, this);
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:crop"), (block, section) -> new GrillingCropBehavior(block, section, this));
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_sapling"), (block, section) -> new PepperSaplingBehavior(block, section, this));
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_log"), (block, section) -> new PepperLogBehavior(block));
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_leaves"), (block, section) -> new PepperLeavesBehavior(block, this));
+        LootFunctions.register(Key.of("kaleidoscope_grilling:grass_seed"),
+                section -> new GrassSeedLoot(section.getFloat("chance", 0.125f)));
+        this.skewers = new SkewerRecipes(this);
+        this.skewerVisuals = new SkewerVisuals(this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewerVisuals);
+        this.coldHouttuynia = new ColdHouttuyniaRecipe(this);
+        SkewerBookRecipe.register(this);
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"), (pack, path, id, section) ->
+                new SkewerBookUse(this, FurnitureItemBehavior.FACTORY.create(pack, path, id, section)));
+        FurnitureBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"),
+                (definition, section) -> new SkewerBookBehavior(definition, this));
+        this.seasonings = new SeasoningIngredients(this);
+        this.oils = new OilProfiles(this);
+        this.vatFluids = new VatFluids(this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.vatFluids);
+        BlockBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (block, section) ->
+                new OilApplianceBehavior(block, this, section.getNonEmptyString("station")));
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (pack, path, id, section) ->
+                new OilApplianceItemBehavior(section.getNonNullIdentifier("block"), this));
+        getServer().getPluginManager().registerEvents(new OilApplianceListener(this), this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewers);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.seasonings);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.oils);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:oil_pot"), (block, section) -> new OilPotBehavior(block, this));
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:skewer_plate"), (block, section) -> new SkewerPlateBehavior(block, this));
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_plate"), (pack, path, id, section) -> new SkewerPlateItemBehavior(this, section.getBoolean("packed", true)));
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_plate"), (pack, path, id, section) ->
+                new SkewerPlateItemBehavior(this, section.getBoolean("packed", true)));
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:seasoning_bottle"), (block, section) -> new SeasoningBottleBehavior(block, this));
-        ItemBehaviors.register(Key.of("kaleidoscope_grilling:seasoning_bottle"), (pack, path, id, section) -> new SeasoningItemBehavior(section.getNonNullIdentifier("block"), section.getBoolean("pending", false)));
-        var seasoningListener = new SeasoningListener(this);
+        ItemBehaviors.register(Key.of("kaleidoscope_grilling:seasoning_bottle"), (pack, path, id, section) ->
+                new SeasoningItemBehavior(section.getNonNullIdentifier("block"), section.getBoolean("pending", false)));
+        SeasoningListener seasoningListener = new SeasoningListener(this);
         getServer().getPluginManager().registerEvents(seasoningListener, this);
-        var oilListener = new OilPotListener(this);
+        OilPotListener oilListener = new OilPotListener(this);
         getServer().getPluginManager().registerEvents(oilListener, this);
-        for (var player : getServer().getOnlinePlayers()) player.getScheduler().run(this, task -> oilListener.hydrate(player), null);
-        for (var player : getServer().getOnlinePlayers()) player.getScheduler().run(this, task -> seasoningListener.hydrate(player), null);
-        foodReturns=new ict.minesunshineone.kaleidoscope.util.DeferredItemReturns(this,getDataFolder().toPath().resolve("pending-food-containers-v1.tsv"));
+        for (Player player : getServer().getOnlinePlayers()) {
+            player.getScheduler().run(this, task -> oilListener.hydrate(player), null);
+            player.getScheduler().run(this, task -> seasoningListener.hydrate(player), null);
+        }
+        this.foodReturns = new DeferredItemReturns(this, getDataFolder().toPath().resolve("pending-food-containers-v1.tsv"));
         GrillingListener listener = new GrillingListener(this);
         getServer().getPluginManager().registerEvents(listener, this);
-        skewerEating=new SkewerEating(this,listener);getServer().getPluginManager().registerEvents(skewerEating,this);CraftEngine.instance().packManager().registerConfigSectionParser(skewerEating);
-        bookTooltips=new ict.minesunshineone.grilling.item.SkewerBookTooltips(this);
-        foodTooltips=new ict.minesunshineone.grilling.item.GrillingFoodTooltips(this);
-        seasoningUse=new ict.minesunshineone.grilling.item.SeasoningUse(this);
-        hotFood = new HotFoodConsumption(this, listener::foodEffects);
-        registerNativeConsumption(hotFood::nonPlayerFinished, listener::foodEffects);
-        hotFood.install();
-        grillActions=new ict.minesunshineone.grilling.item.GrillActions(this);
-        hotFoodStorage = new HotFoodMaintenance(this); hotFoodStorage.install();
-        plateEating = new SkewerPlateEating(this, hotFood);itemFinish=new ict.minesunshineone.grilling.item.GrillingItemFinishBridge((actor,stack)->{
-            var handler=ictItemFinishHandler();
-            return handler!=null?handler.apply(actor,stack):null;
-        });
-        bookRemainders=new ict.minesunshineone.grilling.recipe.NativeSkewerBookRemainder(bookRemainderHandler);
-        var plateListener = new SkewerPlateListener(this); getServer().getPluginManager().registerEvents(plateListener, this);
-        for (var player : getServer().getOnlinePlayers()) player.getScheduler().run(this, task -> plateListener.hydrate(player), null);
-        if (getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")) {
-            if (cookery == null) cookery = new CookeryIntegration(this);
-            cookery.installHooks(); cookery.activate();
+        this.skewerEating = new SkewerEating(this, listener);
+        getServer().getPluginManager().registerEvents(this.skewerEating, this);
+        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewerEating);
+        this.bookTooltips = new SkewerBookTooltips(this);
+        this.foodTooltips = new GrillingFoodTooltips(this);
+        this.seasoningUse = new SeasoningUse(this);
+        this.hotFood = new HotFoodConsumption(this, listener::foodEffects);
+        registerConsumption(this.hotFood::nonPlayerFinished, listener::foodEffects);
+        this.plateEating = new SkewerPlateEating(this, this.hotFood);
+        ConsumptionService.instance().registerReplacement(this, this::handleItemFinishReplacement);
+        this.hotFood.install();
+        this.grillActions = new GrillActions(this);
+        this.hotFoodStorage = new HotFoodMaintenance(this);
+        this.hotFoodStorage.install();
+        this.bookRemainders = installBookRemainders(stack -> SkewerBookRecipe.nativeRemainder(this, stack));
+        SkewerPlateListener plateListener = new SkewerPlateListener(this);
+        getServer().getPluginManager().registerEvents(plateListener, this);
+        for (Player player : getServer().getOnlinePlayers()) {
+            player.getScheduler().run(this, task -> plateListener.hydrate(player), null);
         }
-        if (!effects.cursedSkewerSupported()) getLogger().warning("Grilling server datapack is missing; ordinary_skewer consumption is blocked until the supplied datapack is installed and the server restarted.");
+        if (getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")) {
+            if (this.cookery == null) {
+                this.cookery = new CookeryIntegration(this);
+            }
+            this.cookery.installHooks();
+            this.cookery.activate();
+        }
+        if (!this.effects.cursedSkewerSupported()) {
+            getLogger().warning("Grilling server datapack is missing; ordinary_skewer consumption is blocked until the supplied datapack is installed and the server restarted.");
+        }
     }
 
-    @Override public void onDisable() {
-        try (var effectSystems=effects;var knifeDrops=knifeSources;var seeds=grassSeedDrops;var fortress=fortressWart;var unload=shapeUnload;var nativeOilWorld=worldOils;var kitchen=cookery;var nativeFood=hotFood;
-             var storage=hotFoodStorage;var seasoningSounds=seasoningUse;var actions=grillActions;var nativeItems=itemFinish;var nativeBook=bookRemainders;var cold=coldHouttuynia;var shapes=grillingShapes;
-             var forest=pepperWorldgen;var shortcuts=rackShortcuts;var ambience=grillAmbience;var oilDisplay=oilParticles;var bites=skewerEating;var plantReads=plantNeighborhoods;var treeProposals=treeCaptures;var candyEvent=weddingCandy;var nativeProgress=advancements;var bookPhysics=bookSupport;var recipePreviews=bookTooltips;var foodHints=foodTooltips) {
+    @Override
+    public void onDisable() {
+        try (AutoCloseable effectSystems = this.effects;
+             AutoCloseable knifeDrops = this.knifeSources;
+             AutoCloseable seeds = this.grassSeedDrops;
+             AutoCloseable fortress = this.fortressWart;
+             AutoCloseable unload = this.shapeUnload;
+             AutoCloseable nativeOilWorld = this.worldOils;
+             AutoCloseable kitchen = this.cookery;
+             AutoCloseable nativeFood = this.hotFood;
+             AutoCloseable storage = this.hotFoodStorage;
+             AutoCloseable seasoningSounds = this.seasoningUse;
+             AutoCloseable actions = this.grillActions;
+             AutoCloseable nativeBook = this.bookRemainders;
+             AutoCloseable cold = this.coldHouttuynia;
+             AutoCloseable shapes = this.grillingShapes;
+             AutoCloseable forest = this.pepperWorldgen;
+             AutoCloseable shortcuts = this.rackShortcuts;
+             AutoCloseable ambience = this.grillAmbience;
+             AutoCloseable oilDisplay = this.oilParticles;
+             AutoCloseable bites = this.skewerEating;
+             AutoCloseable plantReads = this.plantNeighborhoods;
+             AutoCloseable treeProposals = this.treeCaptures;
+             AutoCloseable candyEvent = this.weddingCandy;
+             AutoCloseable nativeProgress = this.advancements;
+             AutoCloseable bookPhysics = this.bookSupport;
+             AutoCloseable recipePreviews = this.bookTooltips;
+             AutoCloseable foodHints = this.foodTooltips) {
             // Closing every registered scope must continue if an earlier native reset fails.
-        } finally {try{try{ict.minesunshineone.grilling.api.GrillAutomationApi.clearTracking();}finally{ict.minesunshineone.grilling.block.entity.OilPotController.clearPlacements();}}finally{super.onDisable();}}
+        } catch (Exception error) {
+            getLogger().log(java.util.logging.Level.WARNING, "Failed to close one or more Grilling hooks", error);
+        } finally {
+            try {
+                try {
+                    GrillAutomationApi.clearTracking();
+                } finally {
+                    OilPotController.clearPlacements();
+                }
+            } finally {
+                super.onDisable();
+            }
+        }
     }
 }

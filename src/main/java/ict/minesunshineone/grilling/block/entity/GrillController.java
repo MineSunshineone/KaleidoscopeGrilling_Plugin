@@ -1,9 +1,9 @@
 package ict.minesunshineone.grilling.block.entity;
 
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.recipe.StationRecipe;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.recipe.StationRecipe;
+import net.kaleidoscope.lib.item.Items;
 import ict.minesunshineone.grilling.item.GrillingListener;
 import ict.minesunshineone.grilling.item.SeasoningData;
 import ict.minesunshineone.grilling.item.SkewerData;
@@ -184,10 +184,7 @@ public final class GrillController extends WorkstationController {
         if(target==source)return;if(source.isEmpty()){target.setAmount(0);return;}target.setType(source.getType());if(!target.setItemMeta(source.getItemMeta()))throw new IllegalStateException("Cannot preserve automation item components");target.setAmount(source.getAmount());
     }
     private static ItemStack damageAutomationTool(ItemStack item, org.bukkit.entity.LivingEntity actor, EquipmentSlot slot) {
-        net.minecraft.world.item.ItemStack raw = (net.minecraft.world.item.ItemStack) ItemStackUtils.unwrap(item.clone());
-        net.minecraft.world.entity.LivingEntity nativeActor = (net.minecraft.world.entity.LivingEntity) net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy.INSTANCE.getEntity(actor);
-        raw.hurtAndBreak(1, nativeActor, org.bukkit.craftbukkit.CraftEquipmentSlot.getNMS(slot));
-        return org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitCopy(raw);
+        return ict.minesunshineone.grilling.item.GrillingItemComponents.damageAutomationTool(item, actor, slot);
     }
     public GrillAutomationApi.Result automate(Operation action,ItemStack item,org.bukkit.entity.LivingEntity actor,EquipmentSlot slot,boolean simulate,boolean consume){
         if(!automationReady())return GrillAutomationApi.Result.failure(NOT_READY);
@@ -221,7 +218,7 @@ public final class GrillController extends WorkstationController {
                 if(item.getType()!=Material.FLINT_AND_STEEL||item.isEmpty())yield GrillAutomationApi.Result.failure(INVALID_INPUT);if(lit())yield GrillAutomationApi.Result.success(0);
                 if(!simulate){var event=new BlockIgniteEvent(location().getBlock(),BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL,(org.bukkit.entity.Entity)actor);if(!event.callEvent()||!owned()||!sourceOwned()||!setLit(true))yield GrillAutomationApi.Result.failure(NOT_READY);
                     sound("minecraft:item.flintandsteel.use",1,.8f+java.util.concurrent.ThreadLocalRandom.current().nextFloat()*.4f);
-                    if(actor!=null)replaceStack(item,damageAutomationTool(item,actor,slot));else{Integer maximum=item.getData(io.papermc.paper.datacomponent.DataComponentTypes.MAX_DAMAGE);if(maximum!=null&&!item.hasData(io.papermc.paper.datacomponent.DataComponentTypes.UNBREAKABLE)){int next=item.getDataOrDefault(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE,0)+1;if(next>=maximum)item.subtract(1);else item.setData(io.papermc.paper.datacomponent.DataComponentTypes.DAMAGE,next);}}
+                    if(actor!=null)replaceStack(item,damageAutomationTool(item,actor,slot));else ict.minesunshineone.grilling.item.GrillingItemComponents.damageToolWithoutActor(item);
                 }yield GrillAutomationApi.Result.success(1);
             }
             case EXTINGUISH->{if(!lit())yield GrillAutomationApi.Result.success(0);if(!simulate){if(!setLit(false))yield GrillAutomationApi.Result.failure(NOT_READY);sound("minecraft:block.fire.extinguish",.5f,2.6f+(java.util.concurrent.ThreadLocalRandom.current().nextFloat()-java.util.concurrent.ThreadLocalRandom.current().nextFloat())*.8f);}yield GrillAutomationApi.Result.success(1);}
@@ -357,7 +354,7 @@ public final class GrillController extends WorkstationController {
             inputs.clear();
             reset();changed();
             var world = (org.bukkit.World) blockEntity.world.world().platformWorld();
-            if (Boolean.TRUE.equals(world.getGameRuleValue(org.bukkit.GameRules.BLOCK_DROPS))) world.dropItem(
+            if (net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(world)) world.dropItem(
                     new org.bukkit.Location(world, blockEntity.pos.x() + .5, blockEntity.pos.y() + .5, blockEntity.pos.z() + .5),
                     new ItemStack(Material.CHARCOAL, java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 3)));
             render();
@@ -382,7 +379,7 @@ public final class GrillController extends WorkstationController {
         var drops=new ArrayList<>(outputs);drops.addAll(process.phase>0?buildResults():List.copyOf(inputs));
         inputs.clear();outputs.clear();pending=null;remainder=null;remaining=0;reset();
         // Detach the batch before drop callbacks can remove/re-enter this block again.
-        if(blockEntity.world!=null&&Boolean.TRUE.equals(location().getWorld().getGameRuleValue(org.bukkit.GameRules.BLOCK_DROPS)))for(var item:drops)location().getWorld().dropItem(location(),item);
+        if(blockEntity.world!=null&&net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld()))for(var item:drops)location().getWorld().dropItem(location(),item);
     }
 
     @Override

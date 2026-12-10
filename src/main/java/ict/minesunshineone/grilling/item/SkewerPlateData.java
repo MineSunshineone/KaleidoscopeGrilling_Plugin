@@ -4,10 +4,7 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerPlateRules;
 import ict.minesunshineone.grilling.recipe.SkewerVisualRules;
 import ict.minesunshineone.grilling.recipe.SkewerDataFood;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.ItemContainerContents;
-import io.papermc.paper.datacomponent.item.CustomModelData;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
@@ -25,8 +22,8 @@ public final class SkewerPlateData {
     }
     public static List<ItemStack> read(ItemStack plate, KaleidoscopeGrillingPlugin plugin) {
         if (!plate(plate) || plate.getAmount() != 1) throw new IllegalArgumentException("Expected one packed plate");
-        var container = plate.getData(DataComponentTypes.CONTAINER);
-        List<ItemStack> contents = container == null ? List.of() : container.contents().stream().filter(item -> !item.isEmpty()).toList();
+        var container = GrillingItemComponents.getContainer(plate);
+        List<ItemStack> contents = container == null ? List.of() : container.stream().filter(item -> !item.isEmpty()).toList();
         validate(contents, plugin);
         if (plate.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Skewer plate data is too large");
         for (ItemStack item : contents) if (SkewerData.secret(item)) SkewerData.effective(item);
@@ -46,23 +43,24 @@ public final class SkewerPlateData {
         validate(values, plugin); List<Component> custom = customLore(base); ItemStack result = base.asOne();
         long generation=plugin.contentGeneration();
         values=values.stream().map(ItemStack::asOne).toList();for(var value:values)plugin.skewerVisuals().refresh(value);
-        result.setData(DataComponentTypes.CONTAINER, ItemContainerContents.containerContents(values));
+        GrillingItemComponents.setContainer(result, values);
         int selected = highest(values); var food = selected < 0 ? null : SkewerDataFood.food(values.get(selected));
         var item = ItemStackUtils.wrap(result);
         item.setJavaComponent("minecraft:food", Map.of("nutrition", food == null ? 1 : food.nutrition(), "saturation", food == null ? 0 : food.saturation(),
                 "can_always_eat", plugin.getConfig().getBoolean("skewers.allow-full-hunger", true)));
         result = (ItemStack) item.platformItem();
-        var previous=result.getData(DataComponentTypes.CUSTOM_MODEL_DATA);var data=plugin.skewerVisuals().plateData(values,generation);var model=CustomModelData.customModelData();
-        model.addFloats(SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),data.floats()));
-        model.addStrings(SkewerVisualRules.prefix(previous==null?List.of():previous.strings(),data.strings()));
-        model.addColors(SkewerVisualRules.prefix(previous==null?List.of():previous.colors(),data.colors().stream().map(org.bukkit.Color::fromRGB).toList()));
-        if(previous!=null)model.addFlags(previous.flags());result.setData(DataComponentTypes.CUSTOM_MODEL_DATA,model.build());
+        var previous=GrillingItemComponents.getCustomModelData(result);var data=plugin.skewerVisuals().plateData(values,generation);
+        GrillingItemComponents.setCustomModelData(result,
+                SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),data.floats()),
+                previous==null?List.of():previous.flags(),
+                SkewerVisualRules.prefix(previous==null?List.of():previous.strings(),data.strings()),
+                SkewerVisualRules.prefix(previous==null?List.of():previous.colors(),data.colors()));
         plugin.skewerVisuals().markPlate(result,data);
         List<Component> lore = new ArrayList<>();
         lore.add(Component.translatable("tooltip.kaleidoscope_grilling.skewer_plate.count", Component.text(values.size()), Component.text(SkewerPlateRules.CAPACITY)).color(NamedTextColor.GRAY));
         lore.add(Component.translatable("tooltip.kaleidoscope_grilling.skewer_plate.use").color(NamedTextColor.YELLOW));
         lore.add(Component.translatable("tooltip.kaleidoscope_grilling.skewer_plate.place").color(NamedTextColor.DARK_GRAY));
-        for (ItemStack skewer : values) lore.add(Component.text("- ", NamedTextColor.DARK_GRAY).append(skewer.effectiveName()));
+        for (ItemStack skewer : values) lore.add(Component.text("- ", NamedTextColor.DARK_GRAY).append(GrillingItemComponents.effectiveName(skewer)));
         lore.addAll(custom);
         result.editMeta(meta -> meta.lore(lore.stream().map(line -> line.decoration(TextDecoration.ITALIC, false)).toList()));
         if (result.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Skewer plate data is too large");
@@ -74,11 +72,11 @@ public final class SkewerPlateData {
         for (int index = 0; generated && index < 3; index++) generated = lore.get(index) instanceof net.kyori.adventure.text.TranslatableComponent line
                 && line.key().equals("tooltip.kaleidoscope_grilling.skewer_plate." + keys[index]);
         if (!generated) return List.copyOf(lore);
-        var container = stack.getData(DataComponentTypes.CONTAINER); int size = container == null ? 0 : (int) container.contents().stream().filter(item -> !item.isEmpty()).count();
+        var container = GrillingItemComponents.getContainer(stack); int size = container == null ? 0 : (int) container.stream().filter(item -> !item.isEmpty()).count();
         return List.copyOf(lore.subList(Math.min(lore.size(), 3 + size), lore.size()));
     }
     public static ItemStack template(ItemStack packed) {
         ItemStack result = packed.asOne(); List<Component> lore = customLore(result);
-        result.editMeta(meta -> meta.lore(lore.isEmpty() ? null : lore)); result.unsetData(DataComponentTypes.CONTAINER); return result;
+        result.editMeta(meta -> meta.lore(lore.isEmpty() ? null : lore)); GrillingItemComponents.unsetContainer(result); return result;
     }
 }

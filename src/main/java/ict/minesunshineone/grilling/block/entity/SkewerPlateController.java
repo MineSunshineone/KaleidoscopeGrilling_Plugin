@@ -3,9 +3,10 @@ package ict.minesunshineone.grilling.block.entity;
 import ict.minesunshineone.grilling.item.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerPlateRules;
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
-import ict.minesunshineone.kaleidoscope.block.entity.render.ItemDisplaySlots;
-import io.papermc.paper.datacomponent.DataComponentTypes;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.item.Item;
@@ -85,7 +86,7 @@ public final class SkewerPlateController extends WorkstationController {
     public void suppressDrops(boolean value) { suppressDrops = value; }
     @Override public void onRemove() {
         display.deactivate();
-        if (blockEntity.world != null && !suppressDrops && !inputs.isEmpty() && Boolean.TRUE.equals(location().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS))) {
+        if (blockEntity.world != null && !suppressDrops && !inputs.isEmpty() && GameRuleCompat.blockDrops(location().getWorld())) {
             ItemStack packed = template == null ? SkewerPlateData.create(inputs, grilling()) : SkewerPlateData.write(template, inputs, grilling());
             if (packed != null) location().getWorld().dropItem(location().add(.5, .5, .5), packed);
             else for (ItemStack item : inputs) location().getWorld().dropItem(location().add(.5, .5, .5), item);
@@ -97,7 +98,7 @@ public final class SkewerPlateController extends WorkstationController {
         if (data.containsKey("plate_template")) {
             template = ItemStack.deserializeBytes(Base64.getDecoder().decode(data.getString("plate_template")));
             if (!SkewerPlateData.plate(template) || template.getAmount() != 1) throw new IllegalArgumentException("Invalid plate template");
-            template.unsetData(DataComponentTypes.CONTAINER);
+            GrillingItemComponents.unsetContainer(template);
         }
     }
 }

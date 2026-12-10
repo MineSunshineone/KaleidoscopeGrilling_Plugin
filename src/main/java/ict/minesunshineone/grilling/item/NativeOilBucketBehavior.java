@@ -88,6 +88,6 @@ public final class NativeOilBucketBehavior extends BlockItemBehavior {
                 ||!origin.equals(player.getLocation())||player.getGameMode()==org.bukkit.GameMode.CREATIVE||player.getGameMode()==org.bukkit.GameMode.SPECTATOR||selected!=inventory.getHeldItemSlot()
                 ||!java.util.Arrays.equals(expected,inventory.getContents())||!isSource(block))return false;
             inventory.setStorageContents(prepared.getContents());committed=true;return true;
-        }finally{if(!committed)for(var drop:drops)ict.minesunshineone.kaleidoscope.util.OwnedEntityCleanup.discard(drop,java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin"));}
+        }finally{if(!committed)for(var drop:drops)net.kaleidoscope.lib.util.OwnedEntityCleanup.discard(drop,java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin"));}
     }
 }

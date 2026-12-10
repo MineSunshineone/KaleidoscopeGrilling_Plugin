@@ -2,7 +2,7 @@ package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.HotFoodBadgeModels;
-import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
@@ -28,7 +28,7 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
     private final ItemManager items;
     private final ConcurrentMap<UUID,HotFoodBadgeClock> viewers=new ConcurrentHashMap<>();
     private final AtomicBoolean reported=new AtomicBoolean();
-    private final NativeHotFoodPack pack;
+    private final AutoCloseable pack;
     private volatile boolean closed;
     public HotFoodBadge(KaleidoscopeGrillingPlugin plugin){
         this.plugin=plugin;items=CraftEngine.instance().itemManager();var assets=new HashMap<String,byte[]>();
@@ -42,10 +42,30 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
             var raw=com.google.gson.JsonParser.parseReader(source).getAsJsonObject();for(var entry:raw.entrySet())presets.put(Key.minecraft(entry.getKey()).asString(),entry.getValue().getAsJsonObject());
         }catch(IOException error){throw new UncheckedIOException(error);}
         items.registerGlobalNetworkItemProcessor(ID,200,this);
-        try{pack=new NativeHotFoodPack(context->{
-            if(closed)return;
-            try{var path=((PackWorkflowContext)context).generatedPackPath();HotFoodBadgeModels.apply(path,presets,assets);plugin.seasoningUse().prepareModels(path);plugin.grillActions().prepareModels(path);}catch(IOException error){throw new UncheckedIOException(error);}
-        });}catch(RuntimeException|Error failure){items.unregisterGlobalNetworkItemProcessor(ID);throw failure;}
+        try {
+            java.util.function.Consumer<Object> packCallback = context -> {
+                if (closed) {
+                    return;
+                }
+                try {
+                    var path = ((PackWorkflowContext) context).generatedPackPath();
+                    HotFoodBadgeModels.apply(path, presets, assets);
+                    plugin.seasoningUse().prepareModels(path);
+                    plugin.grillActions().prepareModels(path);
+                } catch (IOException error) {
+                    throw new UncheckedIOException(error);
+                }
+            };
+            pack = (AutoCloseable) Class.forName("ict.minesunshineone.grilling.item.compat.NativeHotFoodPackCompat")
+                    .getConstructor(java.util.function.Consumer.class)
+                    .newInstance(packCallback);
+        } catch (ReflectiveOperationException error) {
+            items.unregisterGlobalNetworkItemProcessor(ID);
+            throw new IllegalStateException("Cannot install NativeHotFoodPackCompat", error);
+        } catch (RuntimeException | Error failure) {
+            items.unregisterGlobalNetworkItemProcessor(ID);
+            throw failure;
+        }
     }
     @Override public void apply(ItemBuildContext context){if(context instanceof NetworkItemBuildContext network)applyNetworkItem(network,null);}
     public HotFoodBadgeClock clock(net.momirealms.craftengine.core.entity.player.Player player){if(closed||player==null)return null;var clock=viewers.get(player.uuid());return clock!=null&&clock.active&&clock.actor==player.platformPlayer()?clock:null;}
@@ -80,6 +100,8 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
         List<HotFoodBadgeClock> retiring;synchronized(viewers){if(closed)return;closed=true;retiring=List.copyOf(viewers.values());retiring.forEach(clock->clock.active=false);viewers.clear();}items.unregisterGlobalNetworkItemProcessor(ID);
         try {
             this.pack.close();
+        } catch (Exception error) {
+            throw new IllegalStateException("Cannot close NativeHotFoodPackCompat", error);
         } finally {
             for (HotFoodBadgeClock clock : retiring) {
                 if (clock.actor instanceof Player player) {
@@ -88,7 +110,7 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
                             player.updateInventory();
                         }
                     };
-                    SafeScheduler.runOnEntityOrCraftEngine(player, refresh);
+                    SafeScheduler.runEntityOrNow(org.bukkit.Bukkit.getPluginManager().getPlugin("CraftEngine"), player, refresh);
                 }
             }
         }

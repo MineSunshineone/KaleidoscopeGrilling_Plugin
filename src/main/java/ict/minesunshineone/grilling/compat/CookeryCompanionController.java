@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.compat;
 
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
 import ict.minesunshineone.grilling.item.GrillingListener;
 import ict.minesunshineone.grilling.item.SeasoningData;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
@@ -42,7 +43,7 @@ public final class CookeryCompanionController extends BlockEntityController {
         if(!plugin.isEnabled()||blockEntity.world==null||!blockEntity.isValid()||!(kitchen instanceof PotController pot))return null;
         World world=(World)blockEntity.world.world().platformWorld();var pos=blockEntity.pos;if(!Bukkit.isOwnedByCurrentRegion(world,pos.x()>>4,pos.z()>>4))return null;
         boolean heat=pos.y()>world.getMinHeight()&&HeatSourceUtils.isHeatSource(blockEntity.world.world().minecraftWorld(),LocationUtils.toBlockPos(new BlockPos(pos.x(),pos.y()-1,pos.z())));
-        var names=pot.ingredients().stream().filter(item->!item.isEmpty()).map(item->((ItemStack)item.platformItem()).effectiveName()).toList();
+        var names=pot.ingredients().stream().filter(item->!item.isEmpty()).map(item->GrillingItemComponents.effectiveName((ItemStack)item.platformItem())).toList();
         return new HudData(pot.stage().ordinal(),heat,pot.hasOil(),state.oil(),names,!state.seasoning().isEmpty(),enabled());
     }
     public CookeryCompanionController(BlockEntity entity, BlockEntityController delegate, BlockEntityController kitchen, Field resultField, KaleidoscopeGrillingPlugin plugin) {
@@ -69,8 +70,17 @@ public final class CookeryCompanionController extends BlockEntityController {
     @Override public void onRemove() { CookeryIngredientTransfers.removing(kitchen);delegate.onRemove(); }
     private boolean enabled() { return plugin.isEnabled() && plugin.getConfig().getBoolean("hot-food.cookery-integration", true); }
     private Item result() {
-        try { return (Item) resultField.get(kitchen); }
-        catch (IllegalAccessException error) { throw new IllegalStateException("Cannot access kitchen dish for heat/seasoning", error); }
+        if (this.kitchen instanceof PotController pot) {
+            return pot.result();
+        }
+        if (this.kitchen instanceof StockpotController stockpot) {
+            return stockpot.result();
+        }
+        try {
+            return (Item) this.resultField.get(this.kitchen);
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot access kitchen dish for heat/seasoning", error);
+        }
     }
     private void dirty() { if (blockEntity.world != null) blockEntity.world.blockEntityChanged(blockEntity.pos); }
     public void oil(String type) { state.oil(type); dirty(); }

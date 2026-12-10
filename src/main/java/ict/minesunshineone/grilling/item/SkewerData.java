@@ -3,7 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerDataFood;
 import ict.minesunshineone.grilling.recipe.SkewerNutrition;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -118,8 +118,8 @@ public final class SkewerData {
     }
     public static void copy(ItemStack from, ItemStack to, boolean cook, KaleidoscopeGrillingPlugin plugin) {
         var generated = to.getItemMeta().getPersistentDataContainer();
-        to.editPersistentDataContainer(data -> from.getPersistentDataContainer().copyTo(data, false));
-        if(failed(to))to.editPersistentDataContainer(data->data.set(FAILED_SOURCE,PersistentDataType.STRING,secret(from)?"custom":Items.id(from)));
+        GrillingItemComponents.editPdc(to, data -> from.getPersistentDataContainer().copyTo(data, false));
+        if(failed(to))GrillingItemComponents.editPdc(to,data->data.set(FAILED_SOURCE,PersistentDataType.STRING,secret(from)?"custom":Items.id(from)));
         // Optional malformed visual data must not prevent returning the real food when a grill breaks.
         try{int[] variants=variants(from);if(variants.length>0)to.editMeta(meta->meta.getPersistentDataContainer().set(VARIANTS,PersistentDataType.INTEGER_ARRAY,variants));}catch(IllegalArgumentException invalid){ }
         List<ItemStack> ingredients = raw(from);
@@ -141,7 +141,7 @@ public final class SkewerData {
             });
         }
         // Source cooking merges generated result data over inherited raw data.
-        if (!generated.isEmpty()) to.editPersistentDataContainer(data -> generated.copyTo(data, true));
+        if (!generated.isEmpty()) GrillingItemComponents.editPdc(to, data -> generated.copyTo(data, true));
         updateFood(to);
         plugin.skewerVisuals().apply(to);
     }
@@ -155,7 +155,7 @@ public final class SkewerData {
         wrapped.setJavaComponent("minecraft:food", Map.of("nutrition", food.nutrition(), "saturation", food.saturation(), "can_always_eat", true));
         stack.setItemMeta(((ItemStack) wrapped.platformItem()).getItemMeta());
         List<Component> lore = new ArrayList<>();
-        for (ItemStack ingredient : raw) lore.add(Component.text("- ", NamedTextColor.GRAY).append(ingredient.effectiveName()).decoration(TextDecoration.ITALIC, false));
+        for (ItemStack ingredient : raw) lore.add(Component.text("- ", NamedTextColor.GRAY).append(GrillingItemComponents.effectiveName(ingredient)).decoration(TextDecoration.ITALIC, false));
         String creator = stack.getPersistentDataContainer().getOrDefault(CREATOR, PersistentDataType.STRING, "某个人");
         lore.add(Component.text("由 " + creator + " 亲手穿成的串", NamedTextColor.DARK_GRAY).decorate(TextDecoration.ITALIC));
         lore.add(Component.text(cooked(stack) ? "熟串" : "生串", cooked(stack) ? NamedTextColor.GOLD : NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));

@@ -18,7 +18,7 @@ public final class MachineHudText {
         Component[] args=Arrays.stream(values).map(value->value instanceof Component component?component:Component.text(String.valueOf(value))).toArray(Component[]::new);
         return Component.translatable("hud.kaleidoscope_grilling."+key,args);
     }
-    private static Component line(Component value){return Component.empty().color(TextColor.color(0xf3e9d2)).shadowColor(ShadowColor.none()).append(value);}
+    private static Component line(Component value){return GrillingItemComponents.noShadow(Component.empty().color(TextColor.color(0xf3e9d2))).append(value);}
     public static float fraction(int value,int maximum){return maximum<=0?0:Math.clamp(value/(float)maximum,0,1);}
     public static Frame press(OilPressController.HudData data,OilPressContainerApi.TransferResult target,int vatAmount,Component cake){
         Component first=text("ce.press",data.cakes(),data.progress());for(int i=0;i<Math.clamp(data.cakes(),0,4);i++)first=first.append(cake);

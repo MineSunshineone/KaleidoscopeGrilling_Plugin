@@ -1,7 +1,7 @@
 package ict.minesunshineone.grilling.block.entity;
 
 import ict.minesunshineone.grilling.recipe.AdvancedRackMenuLayout;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.bukkit.world.BukkitContainer;
 import net.momirealms.craftengine.core.item.Item;

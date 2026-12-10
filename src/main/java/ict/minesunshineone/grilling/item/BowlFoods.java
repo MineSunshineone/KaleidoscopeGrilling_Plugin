@@ -5,6 +5,8 @@ import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.inventory.ItemStack;
 import java.util.Set;
+import net.momirealms.craftengine.core.item.component.DataComponentKeys;
+import net.momirealms.craftengine.core.util.VersionHelper;
 
 /** Legacy stacks acquire the same native remainder as newly built CE dishes. */
 public final class BowlFoods {
@@ -13,11 +15,11 @@ public final class BowlFoods {
             "kaleidoscope_grilling:pepper_honey", "kaleidoscope_grilling:potato_beef_stew", "kaleidoscope_grilling:red_sweet_potato_porridge",
             "kaleidoscope_grilling:sour_spicy_noodles");
     private static final Key BOWL = Key.of("minecraft:bowl");
-    private static final class Components { static final Object REMAINDER = net.momirealms.craftengine.bukkit.item.DataComponentTypes.USE_REMAINDER; }
     private BowlFoods() { }
     public static void hydrate(ItemStack stack) {
+        if (!VersionHelper.isOrAbove1_21_2) return;
         var item = ItemStackUtils.wrap(stack);
-        if (!IDS.contains(item.id().asString()) || item.hasComponent(Components.REMAINDER)) return;
+        if (!IDS.contains(item.id().asString()) || item.hasComponent(DataComponentKeys.USE_REMAINDER)) return;
         Item bowl = Item.byId(BOWL);
         if (bowl == null || bowl.isEmpty()) throw new IllegalStateException("Native bowl item is unavailable");
         item.useRemainder(bowl, 1);

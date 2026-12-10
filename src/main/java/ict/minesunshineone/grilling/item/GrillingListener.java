@@ -1,7 +1,7 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerDataFood;
 import org.bukkit.entity.Player;
@@ -108,7 +108,7 @@ public final class GrillingListener implements Listener {
         if (id.equals("kaleidoscope_grilling:grilled_golden_skewer")) plugin.effects().goldenSkewer(actor);
     }
 
-    static List<ict.minesunshineone.kaleidoscope.effect.EffectProfiles.Effect> effects(net.momirealms.craftengine.core.item.Item item,KaleidoscopeGrillingPlugin plugin){
+    static List<net.kaleidoscope.lib.effect.EffectProfiles.Effect> effects(net.momirealms.craftengine.core.item.Item item,KaleidoscopeGrillingPlugin plugin){
         String id=item.id().asString();
         var effects=plugin.effectProfiles().effects(id,1);
         if(QUALITY_EFFECT_FOODS.contains(id)&&plugin.getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")){
@@ -117,7 +117,7 @@ public final class GrillingListener implements Listener {
             var qualities=net.kaleidoscope.cookery.recipe.DishQuality.values();
             if(quality>=0&&quality<qualities.length){
                 double ratio=qualities[quality].ratio();
-                effects=effects.stream().map(effect->new ict.minesunshineone.kaleidoscope.effect.EffectProfiles.Effect(
+                effects=effects.stream().map(effect->new net.kaleidoscope.lib.effect.EffectProfiles.Effect(
                         effect.id(),(int)Math.round(effect.ticks()*ratio),effect.amplifier(),effect.probability())).toList();
             }
         }

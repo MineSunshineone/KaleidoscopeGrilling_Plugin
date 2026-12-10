@@ -1,6 +1,6 @@
 package ict.minesunshineone.grilling.compat;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import net.kaleidoscope.cookery.recipe.*;
 import net.momirealms.craftengine.core.pack.Pack;
@@ -55,18 +55,44 @@ public final class KitchenChoppingOverrides extends RetainingSectionParser {
             @Override public void postProcess(){delegate.postProcess();}
         };
     }
-    public Object[] recipe(Object[] arguments){
-        var profile=profiles.get(arguments[0]);return profile==null?arguments:replace(profile,arguments);
+    public ChoppingBoardRecipe transform(ChoppingBoardRecipe recipe) {
+        if (recipe == null) {
+            return null;
+        }
+        Profile profile = this.profiles.get(recipe.id());
+        if (profile == null) {
+            return recipe;
+        }
+        if (!profile.input.equals(recipe.input())
+                || profile.expectedStage != recipe.stage()
+                || recipe.mode() != ChoppingMode.SINGLE
+                || recipe.results().size() != 1
+                || !recipe.extras().isEmpty()) {
+            return recipe;
+        }
+        ChoppingResult old = recipe.results().getFirst();
+        if (!old.key().equals(profile.expected)
+                || !matchesBaseCount(profile, recipe.id(), recipe.values(), old.count())
+                || old.weight() != 100) {
+            return recipe;
+        }
+        return new ChoppingBoardRecipe(
+                recipe.id(),
+                recipe.input(),
+                profile.stage,
+                recipe.values(),
+                recipe.mode(),
+                List.of(new ChoppingResult(profile.result, profile.count, 100)),
+                recipe.extras()
+        );
     }
-    public static Object[] replace(Profile profile,Object[] arguments){
-        if(!profile.input.equals(arguments[1])||!Integer.valueOf(profile.expectedStage).equals(arguments[2])||arguments[4]!=ChoppingMode.SINGLE||!(arguments[5] instanceof List<?> values)||values.size()!=1||!(values.getFirst() instanceof ChoppingResult old)
-                ||!old.key().equals(profile.expected)||!matchesBaseCount(profile,arguments,old.count())||old.weight()!=100||!(arguments[6] instanceof List<?> extras)||!extras.isEmpty())return arguments;
-        var updated=arguments.clone();updated[2]=profile.stage;updated[5]=List.of(new ChoppingResult(profile.result,profile.count,100));return updated;
-    }
-    private static boolean matchesBaseCount(Profile profile,Object[] arguments,int count){
+
+    private static boolean matchesBaseCount(Profile profile, Key recipeId, List<String> values, int count) {
         // Old CE packs shipped two; source Kitchen ships three. Only the exact base recipe
         // and default Grilling contract gain the three-count match, not arbitrary operator edits.
-        return count==2||(count==3&&SOURCE_BEEF_OVERRIDE.equals(profile)&&SOURCE_BEEF_RECIPE.equals(arguments[0])
-                &&SOURCE_BEEF_MODELS.equals(arguments[3]));
+        return count == 2 || (count == 3
+                && SOURCE_BEEF_OVERRIDE.equals(profile)
+                && SOURCE_BEEF_RECIPE.equals(recipeId)
+                && SOURCE_BEEF_MODELS.equals(values));
     }
 }

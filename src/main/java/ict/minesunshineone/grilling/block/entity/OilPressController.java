@@ -6,10 +6,10 @@ import ict.minesunshineone.grilling.block.entity.render.OilPressAnimation;
 import ict.minesunshineone.grilling.api.OilPressApi.InspectionResult;
 import ict.minesunshineone.grilling.recipe.OilPressProcess;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.block.entity.WorkstationController;
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.PreparedEntityOutput;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.PreparedEntityOutput;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.bukkit.world.BukkitContainer;
@@ -23,7 +23,7 @@ import net.momirealms.craftengine.proxy.bukkit.craftbukkit.inventory.CraftInvent
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.GameRules;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.Particle;
@@ -175,7 +175,7 @@ public final class OilPressController extends WorkstationController {
     public void suppressDrops(boolean value) { suppressDrops = value; }
     @Override public void onRemove() {
         process.unload();
-        if (suppressDrops || blockEntity.world != null && !Boolean.TRUE.equals(world().getGameRuleValue(GameRules.BLOCK_DROPS))) { inputs.clear(); outputs.clear(); }
+        if (suppressDrops || blockEntity.world != null && !GameRuleCompat.blockDrops(world())) { inputs.clear(); outputs.clear(); }
         super.onRemove();
     }
     @Override protected void saveProcess(CompoundTag data) {

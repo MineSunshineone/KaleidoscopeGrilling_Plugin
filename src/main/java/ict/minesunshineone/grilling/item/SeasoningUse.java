@@ -3,7 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.block.entity.render.GrillSoundPackets;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SeasoningShakeModels;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.*;
@@ -58,17 +58,24 @@ public final class SeasoningUse implements AutoCloseable {
         catch(RuntimeException failure){stop(player);report(failure);}
     }
     public void stop(LivingEntity actor){var use=using.get(actor.getUniqueId());if(use!=null&&use.actor==actor&&using.remove(actor.getUniqueId(),use))use.end();}
-    public Object finishNative(LivingEntity actor,Object stack){
-        ItemStack original=ItemStackUtils.asCraftMirror(stack);if(!Items.id(original).equals(ID))return null;
-        if(closed||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(actor)||original.getAmount()!=1)throw new IllegalStateException("Pending seasoning finish requires one item in its entity region");
-        ItemStack result=SeasoningData.finish(original,plugin);if(result==null)throw new IllegalStateException("Finished seasoning definition unavailable; pending item retained");
-        return ItemStackUtils.wrap(result).minecraftItem();
+    public ItemStack finish(LivingEntity actor, ItemStack original) {
+        if (!Items.id(original).equals(ID)) {
+            return null;
+        }
+        if (this.closed || !this.plugin.isEnabled() || !Bukkit.isOwnedByCurrentRegion(actor) || original.getAmount() != 1) {
+            throw new IllegalStateException("Pending seasoning finish requires one item in its entity region");
+        }
+        ItemStack result = SeasoningData.finish(original, this.plugin);
+        if (result == null) {
+            throw new IllegalStateException("Finished seasoning definition unavailable; pending item retained");
+        }
+        return result;
     }
     public void finished(LivingEntity actor,ItemStack food){
         if(closed||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(actor)||!Items.id(food).equals(ID))return;
         try{stop(actor);var point=actor.getLocation();actor.getWorld().playSound(point,"kaleidoscope_grilling:action_success",SoundCategory.PLAYERS,.8f,1);actor.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,point.add(0,1,0),12,.25,.35,.25,.05);}catch(RuntimeException failure){report(failure);}
     }
     private void report(Throwable failure){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Seasoning use sound failed; item use retained",failure);}
-    public void prepareModels(java.nio.file.Path root)throws java.io.IOException{Item item=Item.byId(Key.of(ID));if(item!=null&&!item.isEmpty()){var model=ict.minesunshineone.kaleidoscope.util.ClientItemModels.resolve(item);if(model.isPresent())SeasoningShakeModels.apply(root,model.get());}}
+    public void prepareModels(java.nio.file.Path root)throws java.io.IOException{Item item=Item.byId(Key.of(ID));if(item!=null&&!item.isEmpty()){var model=net.kaleidoscope.lib.item.ClientItemModels.resolve(item);if(model.isPresent())SeasoningShakeModels.apply(root,model.get());}}
     @Override public void close(){List<Use> retiring;synchronized(using){if(closed)return;closed=true;retiring=List.copyOf(using.values());using.clear();}for(var use:retiring)use.end();}
 }

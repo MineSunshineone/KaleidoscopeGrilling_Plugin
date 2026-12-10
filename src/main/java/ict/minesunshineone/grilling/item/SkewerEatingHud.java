@@ -60,8 +60,8 @@ public final class SkewerEatingHud {
     public Component render(int elapsed,int duration,long gameTime){
         // This is the visible fallback for stock clients; the companion presents this frame in its own layer.
         var frame=frame(elapsed,duration);var icons=frame.ready?ready:pending;var icon=icons.get((int)Math.floorMod(gameTime/4,icons.size()));
-        return Component.text(space(100)+Character.toString((frame.ready?0xe080:0xe000)+frame.fill)+space(frame.iconOffset-BAR_ADVANCE))
+        return GrillingItemComponents.noShadow(Component.text(space(100)+Character.toString((frame.ready?0xe080:0xe000)+frame.fill)+space(frame.iconOffset-BAR_ADVANCE))
                 .append(icon).append(Component.text(space(BAR_ADVANCE-frame.iconOffset)))
-                .font(FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none());
+                .font(FONT).color(NamedTextColor.WHITE));
     }
 }

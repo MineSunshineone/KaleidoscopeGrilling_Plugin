@@ -4,7 +4,7 @@ import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.loot.LootContext;
 import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
 import net.momirealms.craftengine.core.world.WorldPosition;
-import org.bukkit.GameRules;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import org.bukkit.Material;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -58,10 +58,10 @@ public final class GrassSeedDrops implements Listener, AutoCloseable {
         }
         if (stack.isEmpty()) pending.remove(thread, stack);
         if (current == null || closed || event.isCancelled() || !event.isDropItems()
-                || !Boolean.TRUE.equals(event.getBlock().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS))) return;
+                || !GameRuleCompat.blockDrops(event.getBlock().getWorld())) return;
         for (var drop : current.drops) {
             if (closed || event.isCancelled() || !event.isDropItems()
-                    || !Boolean.TRUE.equals(event.getBlock().getWorld().getGameRuleValue(GameRules.BLOCK_DROPS))) break;
+                    || !GameRuleCompat.blockDrops(event.getBlock().getWorld())) break;
             drop.position.world.dropItemNaturally(drop.position, drop.item);
         }
     }

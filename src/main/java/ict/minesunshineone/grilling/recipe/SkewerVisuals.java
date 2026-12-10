@@ -1,11 +1,11 @@
 package ict.minesunshineone.grilling.recipe;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import ict.minesunshineone.grilling.item.SkewerData;
 import ict.minesunshineone.grilling.item.SkewerPlateData;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.*;
@@ -13,10 +13,8 @@ import net.momirealms.craftengine.core.plugin.config.lifecycle.*;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Color;
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
 import org.bukkit.persistence.PersistentDataType;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.CustomModelData;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Consumer;
@@ -60,13 +58,13 @@ public final class SkewerVisuals extends RetainingSectionParser {
     @Override public void postProcess(){if(!failed&&pending!=null)view=pending;else plugin.getLogger().warning("Skewer visual reload failed; retaining previous source models and palettes.");}
     public boolean refresh(ItemStack stack){
         View current=view;if(current==null||stack==null||stack.isEmpty())return false;
-        boolean plate=stack.hasData(DataComponentTypes.CONTAINER)&&SkewerPlateData.plate(stack);
+        boolean plate=GrillingItemComponents.hasContainer(stack)&&SkewerPlateData.plate(stack);
         if(!plate&&!SkewerData.visualData(stack))return false;
         String token=cache(current,plugin.contentGeneration()),expected=plate?PLATE_REVISION+token:token;
         if(expected.equals(stack.getPersistentDataContainer().get(REVISION,PersistentDataType.STRING)))return false;
         if(!plate)return apply(stack);
         try{var updated=SkewerPlateData.write(stack,SkewerPlateData.read(stack,plugin),plugin);stack.setItemMeta(updated.getItemMeta());}
-        catch(IllegalArgumentException invalid){report(invalid);stack.editPersistentDataContainer(data->data.set(REVISION,PersistentDataType.STRING,expected));}
+        catch(IllegalArgumentException invalid){report(invalid);GrillingItemComponents.editPdc(stack,data->data.set(REVISION,PersistentDataType.STRING,expected));}
         return true;
     }
     public PlateData plateData(List<ItemStack> stacks,long generation) {
@@ -79,7 +77,7 @@ public final class SkewerVisuals extends RetainingSectionParser {
         }
         return new PlateData(SkewerPlateRules.modelFloats(parts.stream().map(Data::source).toList()),SkewerPlateRules.modelStrings(stacks.stream().map(Items::id).toList(),parts.stream().map(Data::shape).toList()),SkewerPlateRules.modelColors(parts.stream().map(Data::colors).toList()),current==null?"":PLATE_REVISION+cache(current,generation));
     }
-    public void markPlate(ItemStack stack,PlateData data){stack.editPersistentDataContainer(tags->tags.set(REVISION,PersistentDataType.STRING,data.revision));}
+    public void markPlate(ItemStack stack,PlateData data){GrillingItemComponents.editPdc(stack,tags->tags.set(REVISION,PersistentDataType.STRING,data.revision));}
     public boolean apply(ItemStack stack) {
         View current=view;if(current==null||!current.composed.containsKey(Items.id(stack)))return false;
         String token=cache(current,plugin.contentGeneration());
@@ -87,19 +85,22 @@ public final class SkewerVisuals extends RetainingSectionParser {
             var data=metadata(current,stack,SkewerData.secret(stack)&&SkewerData.cooked(stack)?4:0);
             var definition=Item.byId(Key.of(Items.id(stack)));
             if(definition!=null){
-                var expected=((ItemStack)definition.platformItem()).getData(DataComponentTypes.CONSUMABLE);var previous=stack.getData(DataComponentTypes.CONSUMABLE);
-                if(expected!=null&&(previous==null||previous.consumeSeconds()==1.25f||previous.consumeSeconds()==1.6f))stack.setData(DataComponentTypes.CONSUMABLE,previous==null?expected:previous.toBuilder().consumeSeconds(expected.consumeSeconds()).build());
+                ItemStack defStack=(ItemStack)definition.platformItem();
+                var expected=GrillingItemComponents.getConsumable(defStack);var previous=GrillingItemComponents.getConsumable(stack);
+                if(expected!=null&&(previous==null||previous.consumeSeconds()==1.25f||previous.consumeSeconds()==1.6f)){
+                    if(previous==null)GrillingItemComponents.copyConsumable(defStack,stack);
+                    else GrillingItemComponents.updateConsumable(stack,expected.consumeSeconds(),null,null);
+                }
             }
-            if(SkewerData.secret(stack)&&stack.getData(DataComponentTypes.FOOD)==null){var described=stack.clone();SkewerData.updateFood(described);stack.setData(DataComponentTypes.FOOD,described.getData(DataComponentTypes.FOOD));}
-            var previous=stack.getData(DataComponentTypes.CUSTOM_MODEL_DATA);var builder=CustomModelData.customModelData();
-            builder.addFloats(SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),List.of((float)data.shape,(float)data.source)));
-            if(previous!=null){builder.addFlags(previous.flags());builder.addStrings(previous.strings());}
-            var colors=previous==null?List.<Color>of():previous.colors();
-            builder.addColors(data.colors.isEmpty()?colors:SkewerVisualRules.prefix(colors,data.colors.stream().map(Color::fromRGB).toList()));
-            stack.setData(DataComponentTypes.CUSTOM_MODEL_DATA,builder.build());
+            if(SkewerData.secret(stack)&&!GrillingItemComponents.hasFood(stack)){var described=stack.clone();SkewerData.updateFood(described);GrillingItemComponents.copyFood(described,stack);}
+            var previous=GrillingItemComponents.getCustomModelData(stack);
+            List<Float> floats=SkewerVisualRules.prefix(previous==null?List.of():previous.floats(),List.of((float)data.shape,(float)data.source));
+            List<Integer> prevColors=previous==null?List.of():previous.colors();
+            List<Integer> colors=data.colors.isEmpty()?prevColors:SkewerVisualRules.prefix(prevColors,data.colors);
+            GrillingItemComponents.setCustomModelData(stack,floats,previous==null?List.of():previous.flags(),previous==null?List.of():previous.strings(),colors);
         }catch(IllegalArgumentException invalid){report(invalid);}
         // Cache malformed legacy visuals too; real food data stays intact and a pack reload retries them.
-        stack.editPersistentDataContainer(data->data.set(REVISION,PersistentDataType.STRING,token));return true;
+        GrillingItemComponents.editPdc(stack,data->data.set(REVISION,PersistentDataType.STRING,token));return true;
     }
     private void report(IllegalArgumentException invalid){if(!reported){reported=true;plugin.getLogger().log(java.util.logging.Level.WARNING,"Invalid skewer visual data; retaining the original food",invalid);}}
     public Item display(ItemStack stack){return display(stack,SkewerData.secret(stack)&&SkewerData.cooked(stack)?2:0,0);}

@@ -1,11 +1,11 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import ict.minesunshineone.grilling.recipe.KnifeSourceRules;
-import ict.minesunshineone.kaleidoscope.plugin.AddonPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.PreparedPlayerOutput;
+import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -147,6 +147,6 @@ public final class KnifeSources extends RetainingSectionParser implements Listen
         ItemStack output=result(rule,hand.looting);
         if(output!=null&&!output.isEmpty()&&active(rules)&&generation==plugin.contentGeneration())event.getDrops().add(output);
     }
-    private static boolean loot(Location point){return Bukkit.isOwnedByCurrentRegion(point)&&point.getWorld().isChunkLoaded(point.getBlockX()>>4,point.getBlockZ()>>4)&&Boolean.TRUE.equals(point.getWorld().getGameRuleValue(GameRules.MOB_DROPS));}
+    private static boolean loot(Location point){return Bukkit.isOwnedByCurrentRegion(point)&&point.getWorld().isChunkLoaded(point.getBlockX()>>4,point.getBlockZ()>>4)&&net.kaleidoscope.lib.compat.GameRuleCompat.mobDrops(point.getWorld());}
     @Override public void close(){closed=true;profile=null;hands.clear();CraftEngine.instance().packManager().unregisterConfigSectionParser(type().asString());}
 }

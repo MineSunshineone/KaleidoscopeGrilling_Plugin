@@ -6,7 +6,7 @@ import ict.minesunshineone.grilling.block.entity.OilPressController;
 import ict.minesunshineone.grilling.block.entity.VatController;
 import ict.minesunshineone.grilling.compat.CookeryCompanionController;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -168,18 +168,67 @@ public final class MachineHud implements AutoCloseable {
         }
     }
 
-    private static boolean pickable(Entity entity, net.minecraft.world.entity.Entity vehicle) {
-        if (!Bukkit.isOwnedByCurrentRegion(entity)) {
-            return false;
+    private static final String COMPAT = "ict.minesunshineone.grilling.item.compat.MachineHudCompat";
+    private static volatile java.lang.reflect.Method blockRangeMethod;
+    private static volatile java.lang.reflect.Method entityRangeMethod;
+    private static volatile java.lang.reflect.Method rootVehicleMethod;
+    private static volatile java.lang.reflect.Method pickableMethod;
+
+    private static double blockInteractionRange(Player player) {
+        try {
+            java.lang.reflect.Method m = blockRangeMethod;
+            if (m == null) {
+                m = Class.forName(COMPAT).getMethod("blockInteractionRange", Player.class);
+                blockRangeMethod = m;
+            }
+            return (double) m.invoke(null, player);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot read blockInteractionRange", error);
         }
-        net.minecraft.world.entity.Entity raw = (net.minecraft.world.entity.Entity) CraftEntityProxy.INSTANCE.getEntity(entity);
-        return raw.getRootVehicle() != vehicle && raw.isPickable() && !raw.isSpectator();
+    }
+
+    private static double entityInteractionRange(Player player) {
+        try {
+            java.lang.reflect.Method m = entityRangeMethod;
+            if (m == null) {
+                m = Class.forName(COMPAT).getMethod("entityInteractionRange", Player.class);
+                entityRangeMethod = m;
+            }
+            return (double) m.invoke(null, player);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot read entityInteractionRange", error);
+        }
+    }
+
+    private static Object rootVehicle(Player player) {
+        try {
+            java.lang.reflect.Method m = rootVehicleMethod;
+            if (m == null) {
+                m = Class.forName(COMPAT).getMethod("rootVehicle", Player.class);
+                rootVehicleMethod = m;
+            }
+            return m.invoke(null, player);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot read rootVehicle", error);
+        }
+    }
+
+    private static boolean pickable(Entity entity, Object vehicle) {
+        try {
+            java.lang.reflect.Method m = pickableMethod;
+            if (m == null) {
+                m = Class.forName(COMPAT).getMethod("isPickable", Entity.class, Object.class);
+                pickableMethod = m;
+            }
+            return (boolean) m.invoke(null, entity, vehicle);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot check entity pickable state", error);
+        }
     }
 
     private MachineHudText.Frame target(Player player) {
-        net.minecraft.world.entity.player.Player raw = (net.minecraft.world.entity.player.Player) CraftEntityProxy.INSTANCE.getEntity(player);
-        double blocks = raw.blockInteractionRange();
-        double entities = raw.entityInteractionRange();
+        double blocks = blockInteractionRange(player);
+        double entities = entityInteractionRange(player);
         double range = Math.max(blocks, entities);
         if (!Double.isFinite(range) || range <= 0 || range > 64 || blocks <= 0) {
             return null;
@@ -192,7 +241,7 @@ public final class MachineHud implements AutoCloseable {
         int maxX = (int) Math.floor(Math.max(eye.getX(), end.getX()) + 1) >> 4;
         int minZ = (int) Math.floor(Math.min(eye.getZ(), end.getZ()) - 1) >> 4;
         int maxZ = (int) Math.floor(Math.max(eye.getZ(), end.getZ()) + 1) >> 4;
-        if (!Bukkit.isOwnedByCurrentRegion(world, minX, minZ, maxX, maxZ)) {
+        if (!GrillingItemComponents.isRegionOwned(world, minX, minZ, maxX, maxZ)) {
             return null;
         }
         for (int x = minX; x <= maxX; x++) {
@@ -206,7 +255,7 @@ public final class MachineHud implements AutoCloseable {
         if (hit == null || hit.getHitBlock() == null) {
             return null;
         }
-        net.minecraft.world.entity.Entity vehicle = raw.getRootVehicle();
+        Object vehicle = rootVehicle(player);
         RayTraceResult actor = entities > 0
                 ? world.rayTraceEntities(eye, direction, entities, 0.1, entity -> entity != player && pickable(entity, vehicle))
                 : null;
@@ -281,7 +330,7 @@ public final class MachineHud implements AutoCloseable {
                 }
             }
         };
-        SafeScheduler.runOnEntityOrCraftEngine(view.actor, task);
+        SafeScheduler.runEntityOrNow(Bukkit.getPluginManager().getPlugin("CraftEngine"), view.actor, task);
     }
 
     @Override

@@ -32,6 +32,6 @@ public final class SkewerServing {
             try{set(player,held,plan.items().get(held));for(int slot=0;slot<37;slot++)if(slot!=held&&!before.get(slot).equals(plan.items().get(slot)))set(player,slot,plan.items().get(slot));}
             catch(RuntimeException failure){if(Bukkit.isOwnedByCurrentRegion(player))for(int slot=0;slot<37;slot++)set(player,slot,before.get(slot));throw failure;}
             committed=true;return true;
-        }finally{if(!committed&&offered[0]!=null)ict.minesunshineone.kaleidoscope.util.OwnedEntityCleanup.discard(offered[0],plugin.getLogger());}
+        }finally{if(!committed&&offered[0]!=null)net.kaleidoscope.lib.util.OwnedEntityCleanup.discard(offered[0],plugin.getLogger());}
     }
 }

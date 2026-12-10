@@ -450,6 +450,6 @@ public final class ApplianceMigration {
         return old.getKeys(false).equals(Set.of("settings","behavior","state","loot"))&&Objects.equals(value(old.get("settings")),settings)&&Objects.equals(value(old.get("state")),state)
                 &&Objects.equals(value(old.get("behavior")),Map.of("type",NS+"workstation","station",name))&&Objects.equals(value(old.get("loot")),loot);
     }
-    private static YamlConfiguration load(String text)throws IOException {return ict.minesunshineone.kaleidoscope.util.CeYaml.load(text);}
+    private static YamlConfiguration load(String text)throws IOException {return net.kaleidoscope.lib.util.CeYaml.load(text);}
     private static Object value(Object object){if(object instanceof ConfigurationSection section)return value(section.getValues(false));if(object instanceof Map<?,?> map){var result=new LinkedHashMap<String,Object>();map.forEach((key,item)->result.put(key.toString(),value(item)));return result;}if(object instanceof List<?> list)return list.stream().map(ApplianceMigration::value).collect(java.util.stream.Collectors.toCollection(ArrayList::new));return object;}
 }

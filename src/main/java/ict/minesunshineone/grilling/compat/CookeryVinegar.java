@@ -1,7 +1,8 @@
 package ict.minesunshineone.grilling.compat;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.*;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.util.*;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.CraftEngine;

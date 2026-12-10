@@ -1,12 +1,12 @@
 package ict.minesunshineone.grilling.item;
 
-import ict.minesunshineone.kaleidoscope.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import ict.minesunshineone.kaleidoscope.util.SafeScheduler;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -16,8 +16,6 @@ import org.bukkit.inventory.*;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.*;
 import org.bukkit.persistence.PersistentDataType;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.CustomModelData;
 import ict.minesunshineone.grilling.recipe.SkewerEatingProfile;
 import ict.minesunshineone.grilling.block.entity.render.GrillSoundPackets;
 import net.momirealms.craftengine.core.plugin.config.*;
@@ -65,8 +63,8 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
     public SkewerEatingHud recipeHud(ItemStack recorded){
         if(!animationsEnabled())return null;
         var definition=profiles.get(Items.id(recorded));if(definition==null)return null;var stack=recorded.clone();plugin.skewerVisuals().refresh(stack);
-        var data=stack.getData(DataComponentTypes.CUSTOM_MODEL_DATA);int state=data!=null&&data.floats().size()>1?data.floats().get(1).intValue():-1;
-        var colors=data!=null&&data.colors().size()>=111?data.colors().subList(96,111).stream().map(org.bukkit.Color::asRGB).toList():List.<Integer>of();
+        var data=GrillingItemComponents.getCustomModelData(stack);int state=data!=null&&data.floats().size()>1?data.floats().get(1).intValue():-1;
+        var colors=data!=null&&data.colors().size()>=111?data.colors().subList(96,111):List.<Integer>of();
         return new SkewerEatingHud(definition.hud,state,colors);
     }
     @Override public String[] sectionId(){return new String[]{type().asString()};}
@@ -107,35 +105,35 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
     public boolean repair(ItemStack stack){
         if(token(stack)==null)return false;
         int before=stack.getPersistentDataContainer().getOrDefault(BEFORE,PersistentDataType.INTEGER,-1);boolean expected=stack.getPersistentDataContainer().getOrDefault(ALT,PersistentDataType.BYTE,(byte)0)!=0;
-        var data=stack.getData(DataComponentTypes.CUSTOM_MODEL_DATA);
+        var data=GrillingItemComponents.getCustomModelData(stack);
         var flags=data==null?null:SkewerEatingProfile.restoreFlags(data.flags(),before,expected);
         if(flags!=null){
-            if((before&4)==0&&flags.isEmpty()&&data.floats().isEmpty()&&data.strings().isEmpty()&&data.colors().isEmpty())stack.unsetData(DataComponentTypes.CUSTOM_MODEL_DATA);
-            else stack.setData(DataComponentTypes.CUSTOM_MODEL_DATA,CustomModelData.customModelData().addFloats(data.floats()).addStrings(data.strings()).addColors(data.colors()).addFlags(flags).build());
+            if((before&4)==0&&flags.isEmpty()&&data.floats().isEmpty()&&data.strings().isEmpty()&&data.colors().isEmpty())GrillingItemComponents.unsetCustomModelData(stack);
+            else GrillingItemComponents.setCustomModelData(stack,data.floats(),flags,data.strings(),data.colors());
         }
-        stack.editPersistentDataContainer(tags->{tags.remove(TOKEN);tags.remove(BEFORE);tags.remove(ALT);});return true;
+        GrillingItemComponents.editPdc(stack,tags->{tags.remove(TOKEN);tags.remove(BEFORE);tags.remove(ALT);});return true;
     }
     public boolean hydrate(ItemStack stack){
         if(stack==null||stack.isEmpty())return false;boolean changed=repair(stack);String id=Items.id(stack);var definition=profiles.get(id);
         if(definition==null||closed){try{return ExternalEatingComponents.restore(stack)|changed;}catch(IllegalArgumentException invalid){reportExternalSnapshot(invalid);return changed;}}
         var profile=definition.animation;
-        boolean intrinsic=intrinsic(id);var food=stack.getData(DataComponentTypes.FOOD);
+        boolean intrinsic=intrinsic(id);Boolean canAlwaysEat=GrillingItemComponents.canAlwaysEat(stack);
         boolean full=plugin.getConfig().getBoolean("skewers.allow-full-hunger",true)||id.equals("kaleidoscope_grilling:ordinary_skewer");
-        if(intrinsic&&food!=null&&food.canAlwaysEat()!=full){stack.setData(DataComponentTypes.FOOD,food.toBuilder().canAlwaysEat(full).build());changed=true;}
-        boolean animations=animationsEnabled();var current=stack.getData(DataComponentTypes.CONSUMABLE);
+        if(intrinsic&&canAlwaysEat!=null&&canAlwaysEat!=full){GrillingItemComponents.setCanAlwaysEat(stack,full);changed=true;}
+        boolean animations=animationsEnabled();var current=GrillingItemComponents.getConsumable(stack);
         if(current!=null){
             boolean duration=!intrinsic||current.consumeSeconds()==1.25f||current.consumeSeconds()==1.6f||current.consumeSeconds()==profile.ticks/20f;
-            String previousSound=current.sound().asString();boolean sound=previousSound.equals("minecraft:entity.generic.eat")||previousSound.equals("minecraft:intentionally_empty");
+            String previousSound=current.sound();boolean sound=previousSound.equals("minecraft:entity.generic.eat")||previousSound.equals("minecraft:intentionally_empty");
             float seconds=animations?profile.ticks/20f:1.25f;
             String cue=animations?"minecraft:intentionally_empty":"minecraft:entity.generic.eat";
             if(duration&&current.consumeSeconds()!=seconds||sound&&!previousSound.equals(cue)||duration&&sound&&current.hasConsumeParticles()==animations){
-                var next=current.toBuilder();if(duration)next.consumeSeconds(seconds);if(sound)next.sound(net.kyori.adventure.key.Key.key(cue));if(duration&&sound)next.hasConsumeParticles(!animations);
-                var updated=next.build();if(!intrinsic)try{ExternalEatingComponents.record(stack,current,updated);}catch(IllegalArgumentException invalid){reportExternalSnapshot(invalid);return changed;}
-                stack.setData(DataComponentTypes.CONSUMABLE,updated);changed=true;
+                var updated=new GrillingItemComponents.ConsumableSnapshot(duration?seconds:current.consumeSeconds(),current.animation(),sound?cue:previousSound,duration&&sound?!animations:current.hasConsumeParticles());
+                if(!intrinsic)try{ExternalEatingComponents.record(stack,current,updated);}catch(IllegalArgumentException invalid){reportExternalSnapshot(invalid);return changed;}
+                GrillingItemComponents.updateConsumable(stack,duration?seconds:null,sound?cue:null,duration&&sound?!animations:null);changed=true;
             }
         }
-        if(intrinsic){var model=stack.getData(DataComponentTypes.CUSTOM_MODEL_DATA);var flags=model==null?List.<Boolean>of():model.flags();
-            if(flags.size()<2||flags.get(1)==animations){var updated=new ArrayList<>(flags);while(updated.size()<2)updated.add(false);updated.set(1,!animations);var next=CustomModelData.customModelData().addFlags(updated);if(model!=null)next.addFloats(model.floats()).addStrings(model.strings()).addColors(model.colors());stack.setData(DataComponentTypes.CUSTOM_MODEL_DATA,next.build());changed=true;}
+        if(intrinsic){var model=GrillingItemComponents.getCustomModelData(stack);var flags=model==null?List.<Boolean>of():model.flags();
+            if(flags.size()<2||flags.get(1)==animations){var updated=new ArrayList<>(flags);while(updated.size()<2)updated.add(false);updated.set(1,!animations);GrillingItemComponents.setCustomModelData(stack,model==null?List.of():model.floats(),updated,model==null?List.of():model.strings(),model==null?List.of():model.colors());changed=true;}
         }
         return changed;
     }
@@ -150,17 +148,17 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
     private boolean prepareOwned(Player player,String hand,boolean wasUsing){
         stop(player,wasUsing);var slot=hand.equals("MAIN_HAND")?EquipmentSlot.HAND:EquipmentSlot.OFF_HAND;var held=player.getInventory().getItem(slot);hydrate(held);
         if(!animationsEnabled())return false;
-        String id=Items.id(held);var definition=profiles.get(id);if(definition==null||held.isEmpty()||held.getData(DataComponentTypes.CONSUMABLE)==null)return false;var profile=definition.animation;boolean intrinsic=intrinsic(id);
-        plugin.skewerVisuals().refresh(held);var visual=held.getData(DataComponentTypes.CUSTOM_MODEL_DATA);
+        String id=Items.id(held);var definition=profiles.get(id);if(definition==null||held.isEmpty()||!GrillingItemComponents.hasConsumable(held))return false;var profile=definition.animation;boolean intrinsic=intrinsic(id);
+        plugin.skewerVisuals().refresh(held);var visual=GrillingItemComponents.getCustomModelData(held);
         int gui=visual!=null&&visual.floats().size()>1?visual.floats().get(1).intValue():-1;
-        var colors=visual!=null&&visual.colors().size()>=111?visual.colors().subList(96,111).stream().map(org.bukkit.Color::asRGB).toList():List.<Integer>of();
+        var colors=visual!=null&&visual.colors().size()>=111?visual.colors().subList(96,111):List.<Integer>of();
         var selected=intrinsic&&profile==SkewerEatingProfile.THREE_RANDOM?profile.choose(ThreadLocalRandom.current().nextBoolean()):profile;var state=new Use(player,slot,selected,new SkewerEatingHud(definition.hud,gui,colors));var prepared=held.clone();int before=-1;
         if(intrinsic&&profile==SkewerEatingProfile.THREE_RANDOM){
-            var data=prepared.getData(DataComponentTypes.CUSTOM_MODEL_DATA);var flags=new ArrayList<>(data==null?List.<Boolean>of():data.flags());before=(data==null?0:4)+(flags.isEmpty()?0:flags.getFirst()?2:1);
+            var data=GrillingItemComponents.getCustomModelData(prepared);var flags=new ArrayList<>(data==null?List.<Boolean>of():data.flags());before=(data==null?0:4)+(flags.isEmpty()?0:flags.getFirst()?2:1);
             if(flags.isEmpty())flags.add(selected==SkewerEatingProfile.THREE_ALT);else flags.set(0,selected==SkewerEatingProfile.THREE_ALT);
-            var builder=CustomModelData.customModelData().addFlags(flags);if(data!=null)builder.addFloats(data.floats()).addStrings(data.strings()).addColors(data.colors());prepared.setData(DataComponentTypes.CUSTOM_MODEL_DATA,builder.build());
+            GrillingItemComponents.setCustomModelData(prepared,data==null?List.of():data.floats(),flags,data==null?List.of():data.strings(),data==null?List.of():data.colors());
         }
-        int original=before;prepared.editPersistentDataContainer(tags->{tags.set(TOKEN,PersistentDataType.STRING,state.token);tags.set(BEFORE,PersistentDataType.INTEGER,original);tags.set(ALT,PersistentDataType.BYTE,(byte)(selected==SkewerEatingProfile.THREE_ALT?1:0));});
+        int original=before;GrillingItemComponents.editPdc(prepared,tags->{tags.set(TOKEN,PersistentDataType.STRING,state.token);tags.set(BEFORE,PersistentDataType.INTEGER,original);tags.set(ALT,PersistentDataType.BYTE,(byte)(selected==SkewerEatingProfile.THREE_ALT?1:0));});
         if(closed)return true;
         if(intrinsic&&held.getAmount()>1){if(!SkewerServing.start(player,slot,prepared,plugin)){player.sendActionBar(net.kyori.adventure.text.Component.text("无法放置拆出的余量，已保留原物品"));return true;}}
         else held.setItemMeta(prepared.getItemMeta());
@@ -174,8 +172,8 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         if(!actor.hasActiveItem()||!state.token.equals(token(actor.getActiveItem()))){stop(actor);return 0;}
         int ticks=Math.min(baseTicks,state.selected.ticks);if(ticks<=0){stop(actor);return 0;}
         synchronized(using){if(closed||using.get(state.id)!=state||state.active)return 0;state.active=true;if(clock!=null){if(baseTicks==ticks)clock.remove(state.id);else clock.put(state.id,baseTicks-ticks);}}
-        var consumable=actor.getActiveItem().getData(DataComponentTypes.CONSUMABLE);
-        if(soundHooks!=null&&consumable!=null&&consumable.sound().asString().equals("minecraft:intentionally_empty"))try{
+        var consumable=GrillingItemComponents.getConsumable(actor.getActiveItem());
+        if(soundHooks!=null&&consumable!=null&&consumable.sound().equals("minecraft:intentionally_empty"))try{
             state.sound=new SkewerEatingSound(plugin,state.actor,state.selected,soundPackets,soundHooks);
         }catch(RuntimeException error){plugin.getLogger().log(java.util.logging.Level.SEVERE,"Cannot start skewer eating sound",error);}
         if(closed){if(clock!=null)clock.remove(actor.getUniqueId());stop(actor);if(state.sound!=null)state.sound.close();return 0;}
@@ -205,7 +203,7 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         if(state.task!=null)state.task.cancel();
         if(state.sound!=null)state.sound.close();
         Runnable restore=()->{var held=state.actor.getInventory().getItem(state.hand);if(state.hudShown&&Bukkit.getPluginManager().getPlugin(plugin.getName())==plugin&&plugin.skewerEating()==this&&!using.containsKey(actor.getUniqueId()))state.actor.sendActionBar(SkewerEatingHud.clearFrame());if(state.token.equals(token(held))){if(restoreClock&&active&&offset!=null&&state.actor.hasActiveItem())state.actor.setActiveItemRemainingTime(state.actor.getActiveItemRemainingTime()+offset);repair(held);}};
-        SafeScheduler.runOnEntityOrCraftEngine(actor, restore);
+        SafeScheduler.runEntityOrNow(Bukkit.getPluginManager().getPlugin("CraftEngine"), actor, restore);
     }
     private void retired(Use state){synchronized(using){state.active=false;tokens.remove(state.token,state);if(using.remove(state.id,state)&&clock!=null)clock.remove(state.id);}if(state.task!=null)state.task.cancel();if(state.sound!=null)state.sound.close();}
     @Override public void close(){List<Use> retiring;synchronized(using){if(closed)return;closed=true;retiring=List.copyOf(using.values());}try{for(var state:retiring)stop(state.actor,true);}finally{trackedActors.clear();if(soundHooks!=null){soundHooks.close();soundHooks=null;}}}

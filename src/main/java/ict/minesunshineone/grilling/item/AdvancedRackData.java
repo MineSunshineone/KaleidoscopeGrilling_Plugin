@@ -1,9 +1,8 @@
 package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.recipe.AdvancedRackRules;
-import ict.minesunshineone.kaleidoscope.util.Items;
-import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.ItemContainerContents;
+import net.kaleidoscope.lib.item.Items;
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import org.bukkit.NamespacedKey;
@@ -25,15 +24,15 @@ public final class AdvancedRackData {
     public static Contents read(ItemStack stack) {
         if(!Items.id(stack).equals(ID)||stack.getAmount()!=1)throw new IllegalArgumentException("Expected one rack");
         var data=stack.getPersistentDataContainer();
-        if(!data.has(VERSION)){if(stack.hasData(DataComponentTypes.CONTAINER))throw new IllegalArgumentException("Rack container has no version");return empty();}
+        if(!data.has(VERSION)){if(GrillingItemComponents.hasContainer(stack))throw new IllegalArgumentException("Rack container has no version");return empty();}
         if(!Integer.valueOf(1).equals(data.get(VERSION,PersistentDataType.INTEGER)))throw new IllegalArgumentException("Unknown rack item version");
-        var stored=stack.getData(DataComponentTypes.CONTAINER);byte[] bytes=data.get(FILTERS,PersistentDataType.BYTE_ARRAY);
+        var stored=GrillingItemComponents.getContainer(stack);byte[] bytes=data.get(FILTERS,PersistentDataType.BYTE_ARRAY);
         if(stored==null||bytes==null||bytes.length>2_097_152||stack.serializeAsBytes().length>2_097_152)throw new IllegalArgumentException("Invalid packed rack data");
-        var items=new ArrayList<>(stored.contents());if(items.size()>9)throw new IllegalArgumentException("Too many rack cells");while(items.size()<9)items.add(ItemStack.empty());
+        var items=new ArrayList<>(stored);if(items.size()>9)throw new IllegalArgumentException("Too many rack cells");while(items.size()<9)items.add(ItemStack.empty());
         return new Contents(items,Arrays.asList(ItemStack.deserializeItemsFromBytes(bytes)));
     }
     public static ItemStack write(ItemStack base,Contents contents) {
-        ItemStack result=base.asOne();result.setData(DataComponentTypes.CONTAINER,ItemContainerContents.containerContents(contents.items));
+        ItemStack result=base.asOne();GrillingItemComponents.setContainer(result,contents.items);
         byte[] filters=ItemStack.serializeItemsAsBytes(contents.filters);
         result.editMeta(meta->{meta.getPersistentDataContainer().set(VERSION,PersistentDataType.INTEGER,1);meta.getPersistentDataContainer().set(FILTERS,PersistentDataType.BYTE_ARRAY,filters);
             var lore=new ArrayList<Component>();var previous=meta.lore();int start=-1;int oldLines=meta.getPersistentDataContainer().getOrDefault(LORE_LINES,PersistentDataType.INTEGER,0);
@@ -42,7 +41,7 @@ public final class AdvancedRackData {
             int customLines=lore.size();
             boolean any=false;for(int i=0;i<9;i++)if(!contents.items.get(i).isEmpty()||!contents.filters.get(i).isEmpty())any=true;
             if(any){lore.add(Component.translatable("tooltip.kaleidoscope_grilling.advanced_rack.saved_contents").color(NamedTextColor.GRAY));
-                for(int i=0;i<9;i++){var item=contents.items.get(i);var shown=item.isEmpty()?contents.filters.get(i):item;if(!shown.isEmpty())lore.add(Component.text("- ",NamedTextColor.DARK_GRAY).append(shown.effectiveName()).append(Component.text(" x "+item.getAmount())));}}
+                for(int i=0;i<9;i++){var item=contents.items.get(i);var shown=item.isEmpty()?contents.filters.get(i):item;if(!shown.isEmpty())lore.add(Component.text("- ",NamedTextColor.DARK_GRAY).append(GrillingItemComponents.effectiveName(shown)).append(Component.text(" x "+item.getAmount())));}}
             meta.getPersistentDataContainer().set(LORE_LINES,PersistentDataType.INTEGER,lore.size()-customLines);
             meta.lore(lore.stream().map(line->line.decoration(TextDecoration.ITALIC,false)).toList());});
         if(result.serializeAsBytes().length>2_097_152)throw new IllegalArgumentException("Packed rack data is too large");return result;

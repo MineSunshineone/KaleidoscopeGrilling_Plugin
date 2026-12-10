@@ -1,7 +1,7 @@
 package ict.minesunshineone.grilling.item;
 
 import ict.minesunshineone.grilling.recipe.VatTank;
-import ict.minesunshineone.kaleidoscope.util.Items;
+import net.kaleidoscope.lib.item.Items;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;

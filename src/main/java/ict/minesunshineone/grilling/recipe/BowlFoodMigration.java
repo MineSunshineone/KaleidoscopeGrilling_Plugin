@@ -23,7 +23,7 @@ public final class BowlFoodMigration {
             if (!Files.exists(file)) continue;
             if (!file.toRealPath().startsWith(root)) throw new IOException("Bowl migration target points outside the content pack");
             byte[] original = Files.readAllBytes(file);
-            var yaml = ict.minesunshineone.kaleidoscope.util.CeYaml.load(new String(original, StandardCharsets.UTF_8));
+            var yaml = net.kaleidoscope.lib.util.CeYaml.load(new String(original, StandardCharsets.UTF_8));
             boolean update = false;
             ConfigurationSection recipes = yaml.getConfigurationSection("recipes");
             if (recipes != null) for (String id : recipes.getKeys(false)) {

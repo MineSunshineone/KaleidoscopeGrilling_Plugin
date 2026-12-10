@@ -66,7 +66,7 @@ public final class SkewerVisualMigration {
         int changed=0;for(var change:changes){save(change);changed+=change.count;}return changed;
     }
     private static Path inside(Path root,String name)throws IOException {Path file=root.resolve(name).toRealPath();if(!file.startsWith(root))throw new IOException("Skewer configuration points outside pack");return file;}
-    private static YamlConfiguration load(String value)throws IOException {return ict.minesunshineone.kaleidoscope.util.CeYaml.load(value);}
+    private static YamlConfiguration load(String value)throws IOException {return net.kaleidoscope.lib.util.CeYaml.load(value);}
     static Object plain(Object value){if(value instanceof ConfigurationSection section)return plain(section.getValues(false));if(value instanceof Map<?,?> map){var result=new LinkedHashMap<String,Object>();map.forEach((key,item)->result.put(key.toString(),plain(item)));return result;}if(value instanceof List<?> list)return list.stream().map(SkewerVisualMigration::plain).collect(java.util.stream.Collectors.toCollection(ArrayList::new));return value;}
     static String fingerprint(JsonElement value){try{var canonical=new StringBuilder();canonical(value,canonical);return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException error){throw new IllegalStateException(error);}}
     private static void canonical(JsonElement value,StringBuilder text){

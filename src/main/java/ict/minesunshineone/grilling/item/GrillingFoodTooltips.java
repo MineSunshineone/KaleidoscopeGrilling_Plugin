@@ -51,7 +51,7 @@ public final class GrillingFoodTooltips implements NetworkItemProcessor,Listener
         var descriptions=new ArrayList<EffectTooltipText.Effect>();
         for(var effect:effects){
             var type=PotionEffectType.getByKey(NamespacedKey.fromString(effect.id()));var bonuses=new ArrayList<EffectTooltipText.Bonus>();
-            if(type!=null)type.getEffectAttributes().forEach((attribute,modifier)->bonuses.add(new EffectTooltipText.Bonus(attribute.translationKey(),type.getAttributeModifierAmount(attribute,effect.amplifier()),modifier.getOperation().ordinal())));
+            if(type!=null)type.getEffectAttributes().forEach((attribute,modifier)->bonuses.add(new EffectTooltipText.Bonus(((net.kyori.adventure.translation.Translatable)attribute).translationKey(),type.getAttributeModifierAmount(attribute,effect.amplifier()),modifier.getOperation().ordinal())));
             descriptions.add(new EffectTooltipText.Effect(effect.id(),effect.ticks(),effect.amplifier(),type!=null&&type.getCategory().name().equals("HARMFUL"),List.copyOf(bonuses)));
         }
         return EffectTooltipText.effects(descriptions);

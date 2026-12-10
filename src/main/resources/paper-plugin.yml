@@ -8,6 +8,10 @@ authors: [MineSunshineOne]
 description: 森罗物语烟火的 CraftEngine 服务端迁移
 dependencies:
   bootstrap:
+    CraftEngine:
+      load: BEFORE
+      required: true
+      join-classpath: false
     KaleidoscopeCookeryPlugin:
       load: BEFORE
       required: true

@@ -39,6 +39,7 @@ import net.momirealms.craftengine.libraries.bytebuddy.implementation.bind.annota
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bind.annotation.This;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
+import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /**
  * Server-lifetime native codecs across MC 1.21.1-26.3:
@@ -247,7 +248,7 @@ public final class NativePepperTypes {
         Object noneCodec = noneConfigClass.getField("CODEC").get(null);
         Class<?> subClass = new ByteBuddy()
                 .subclass(Feature.class)
-                .method(named("place"))
+                .method(named("place").and(takesArguments(1)))
                 .intercept(MethodDelegation.to(LegacyFeatureInterceptor.class))
                 .make()
                 .load(NativePepperTypes.class.getClassLoader(), ClassLoadingStrategy.Default.WRAPPER)

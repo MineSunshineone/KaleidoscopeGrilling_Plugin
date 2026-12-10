@@ -11,25 +11,16 @@ import java.lang.invoke.MethodType;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 
-/** Injected into the server loader; retains only JDK/Bukkit types and caches Kitchen hook handles. */
+/** Injected into the server loader as a single class (no inner classes); caches Kitchen hook handles. */
 public final class NativeConsumptionHooks {
     public static volatile BiFunction<LivingEntity, ItemStack, Boolean> gate;
     public static volatile BiConsumer<LivingEntity, ItemStack> dispatcher;
 
-    private static final ClassValue<KitchenAccess> KITCHEN_CACHE = new ClassValue<>() {
-        @Override
-        protected KitchenAccess computeValue(Class<?> type) {
-            return new KitchenAccess(
-                    findMethod(type, "ictLunchBagHandler"),
-                    findMethod(type, "ictNativeConsumptionBefore")
-            );
-        }
-    };
+    private static volatile Class<?> cachedKitchenType;
+    private static volatile MethodHandle cachedLunchBag;
+    private static volatile MethodHandle cachedBefore;
 
     private NativeConsumptionHooks() {
-    }
-
-    private record KitchenAccess(MethodHandle lunchBag, MethodHandle before) {
     }
 
     private static MethodHandle findMethod(Class<?> type, String name) {
@@ -44,6 +35,20 @@ public final class NativeConsumptionHooks {
         }
     }
 
+    private static void ensureKitchenResolved(Class<?> type) {
+        if (cachedKitchenType == type) {
+            return;
+        }
+        synchronized (NativeConsumptionHooks.class) {
+            if (cachedKitchenType == type) {
+                return;
+            }
+            cachedLunchBag = findMethod(type, "ictLunchBagHandler");
+            cachedBefore = findMethod(type, "ictNativeConsumptionBefore");
+            cachedKitchenType = type;
+        }
+    }
+
     public static boolean gateAllows(LivingEntity actor, ItemStack food) {
         BiFunction<LivingEntity, ItemStack, Boolean> active = gate;
         return active == null || !Boolean.FALSE.equals(active.apply(actor, food));
@@ -55,10 +60,12 @@ public final class NativeConsumptionHooks {
         if (kitchen == null || !kitchen.isEnabled()) {
             return null;
         }
-        KitchenAccess access = KITCHEN_CACHE.get(kitchen.getClass());
+        ensureKitchenResolved(kitchen.getClass());
+        MethodHandle lunchBagHandle = cachedLunchBag;
+        MethodHandle beforeHandle = cachedBefore;
         try {
-            if (access.lunchBag != null) {
-                Object lunchBag = access.lunchBag.invokeExact((Object) kitchen);
+            if (lunchBagHandle != null) {
+                Object lunchBag = lunchBagHandle.invokeExact((Object) kitchen);
                 if (lunchBag instanceof BiFunction<?, ?, ?> handler) {
                     ItemStack replacement = ((BiFunction<LivingEntity, ItemStack, ItemStack>) handler).apply(actor, food);
                     if (replacement != null) {
@@ -66,8 +73,8 @@ public final class NativeConsumptionHooks {
                     }
                 }
             }
-            if (access.before != null) {
-                Object before = access.before.invokeExact((Object) kitchen);
+            if (beforeHandle != null) {
+                Object before = beforeHandle.invokeExact((Object) kitchen);
                 if (before instanceof BiConsumer<?, ?> consumer) {
                     ((BiConsumer<LivingEntity, ItemStack>) consumer).accept(actor, food);
                 }

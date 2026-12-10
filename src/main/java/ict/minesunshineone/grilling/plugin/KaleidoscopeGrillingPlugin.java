@@ -293,7 +293,10 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin implements jav
         hotFood.install();
         grillActions=new ict.minesunshineone.grilling.item.GrillActions(this);
         hotFoodStorage = new HotFoodMaintenance(this); hotFoodStorage.install();
-        plateEating = new SkewerPlateEating(this, hotFood);itemFinish=new ict.minesunshineone.grilling.item.GrillingItemFinishBridge();
+        plateEating = new SkewerPlateEating(this, hotFood);itemFinish=new ict.minesunshineone.grilling.item.GrillingItemFinishBridge((actor,stack)->{
+            var handler=ictItemFinishHandler();
+            return handler!=null?handler.apply(actor,stack):null;
+        });
         bookRemainders=new ict.minesunshineone.grilling.recipe.NativeSkewerBookRemainder(bookRemainderHandler);
         var plateListener = new SkewerPlateListener(this); getServer().getPluginManager().registerEvents(plateListener, this);
         for (var player : getServer().getOnlinePlayers()) player.getScheduler().run(this, task -> plateListener.hydrate(player), null);

@@ -5,6 +5,10 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import org.bukkit.*;
 import org.bukkit.block.*;
@@ -13,7 +17,6 @@ import org.bukkit.event.*;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.*;
-import java.lang.reflect.Method;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,14 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Expiry runs on entity regions; furnace heat is temporary until native inventory transfer commits. */
 public final class HotFoodMaintenance implements Listener, AutoCloseable {
     private static final class Watch { final Entity entity; volatile ScheduledTask task;int ticks; Watch(Entity entity) { this.entity = entity; } }
-    private record FurnaceScope(Object menu, Object slot, Object nativeStack, ItemStack before, ItemStack heated, Location location) { }
+    private record FurnaceScope(Object menu, Slot slot, net.minecraft.world.item.ItemStack nativeStack, ItemStack before, ItemStack heated, Location location) { }
     private final KaleidoscopeGrillingPlugin plugin;
     private final Map<UUID, Watch> watching = new ConcurrentHashMap<>();
     private final ThreadLocal<Set<Object>> furnaceScopes = ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
-    private final Class<?> furnaceMenu;
-    private final Class<?> furnaceBlock;
     private final Field furnaceContainer;
-    private final Method view, slot, getItem, setItem;
     private HotFoodStorageBridge bridge;
     private volatile HotFoodBadge badge;
     private final MachineHud machineHud;
@@ -39,16 +39,13 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         this.plugin = plugin;
         machineHud=new MachineHud(plugin);
         try {
-            furnaceMenu = Class.forName("net.minecraft.world.inventory.AbstractFurnaceMenu");
-            furnaceBlock = Class.forName("net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity");
-            furnaceContainer = furnaceMenu.getDeclaredField("container"); furnaceContainer.setAccessible(true);
-            Class<?> menu = Class.forName("net.minecraft.world.inventory.AbstractContainerMenu"), slotType = Class.forName("net.minecraft.world.inventory.Slot");
-            view = menu.getMethod("getBukkitView"); slot = menu.getMethod("getSlot", int.class);
-            getItem = slotType.getMethod("getItem"); setItem = slotType.getMethod("set", Class.forName("net.minecraft.world.item.ItemStack"));
+            furnaceContainer = AbstractFurnaceMenu.class.getDeclaredField("container");
+            furnaceContainer.setAccessible(true);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("Native furnace slot API changed", error); }
     }
     public void install() {
-        bridge = new HotFoodStorageBridge();badge=new HotFoodBadge(plugin); Bukkit.getPluginManager().registerEvents(this, plugin);
+        bridge = new HotFoodStorageBridge((action, values) -> plugin.isEnabled() && plugin.getConfig().getBoolean("hot-food.smelted-food", false) ? handle(action, values) : null);
+        badge=new HotFoodBadge(plugin); Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) player.getScheduler().run(plugin, task -> watch(player), null);
         for (World world : Bukkit.getWorlds()) for (Chunk chunk : world.getLoadedChunks()) {
             int x = chunk.getX(), z = chunk.getZ();
@@ -141,20 +138,20 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
             if (!action.equals("begin")) throw new IllegalArgumentException("Unknown furnace scope action");
             if (closed || !plugin.getConfig().getBoolean("hot-food.smelted-food", false)) return null;
             Object menu = values[0]; Player player = (Player) values[1];
-            if (!furnaceMenu.isInstance(menu) || !Bukkit.isOwnedByCurrentRegion(player) || furnaceScopes.get().contains(menu)) return null;
-            if (!furnaceBlock.isInstance(furnaceContainer.get(menu))) return null;
-            InventoryView inventory = (InventoryView) view.invoke(menu); Location location = inventory.getTopInventory().getLocation();
+            if (!(menu instanceof AbstractFurnaceMenu furnace) || !Bukkit.isOwnedByCurrentRegion(player) || furnaceScopes.get().contains(menu)) return null;
+            if (!(furnaceContainer.get(furnace) instanceof AbstractFurnaceBlockEntity)) return null;
+            InventoryView inventory = furnace.getBukkitView(); Location location = inventory.getTopInventory().getLocation();
             if (!owned(location, player)) return null;
-            Object resultSlot = slot.invoke(menu, 2); ItemStack before = ItemStackUtils.asCraftMirror(getItem.invoke(resultSlot)).clone();
+            Slot resultSlot = furnace.getSlot(2); ItemStack before = ItemStackUtils.asCraftMirror(resultSlot.getItem()).clone();
             if (!ict.minesunshineone.grilling.recipe.SkewerDataFood.edible(before)) return null;
             int seconds = plugin.getConfig().getInt("hot-food.smelted-seconds", 30);
             if (seconds < 1 || seconds > 86400) throw new IllegalArgumentException("Smelted-food duration must be 1..86400 seconds");
             ItemStack heated = before.clone(); HotFoodData.heat(heated, player.getWorld().getGameTime() + seconds * 20L);
-            Object nativeStack = ItemStackUtils.wrap(heated).minecraftItem();
+            net.minecraft.world.item.ItemStack nativeStack = (net.minecraft.world.item.ItemStack) ItemStackUtils.wrap(heated).minecraftItem();
             FurnaceScope scope = new FurnaceScope(menu, resultSlot, nativeStack, before, heated.clone(), location);
             furnaceScopes.get().add(menu);
-            try { setItem.invoke(resultSlot, nativeStack); return scope; }
-            catch (ReflectiveOperationException failure) { end(scope); throw failure; }
+            try { resultSlot.set(nativeStack); return scope; }
+            catch (RuntimeException failure) { end(scope); throw failure; }
         } catch (ReflectiveOperationException | RuntimeException error) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE, "Furnace heat scope failed", error); return null;
         }
@@ -169,12 +166,10 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
     }
     private void restore(FurnaceScope scope) {
         if (!scope.location.getWorld().isChunkLoaded(scope.location.getBlockX() >> 4, scope.location.getBlockZ() >> 4)) return;
-        try {
-            Object current = getItem.invoke(scope.slot); if (current != scope.nativeStack) return;
-            ItemStack remaining = ItemStackUtils.asCraftMirror(current).clone();
-            if (remaining.isEmpty() || !remaining.isSimilar(scope.heated)) return;
-            remaining.setItemMeta(scope.before.getItemMeta()); setItem.invoke(scope.slot, ItemStackUtils.wrap(remaining).minecraftItem());
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Could not restore unextracted furnace output", error); }
+        net.minecraft.world.item.ItemStack current = scope.slot.getItem(); if (current != scope.nativeStack) return;
+        ItemStack remaining = ItemStackUtils.asCraftMirror(current).clone();
+        if (remaining.isEmpty() || !remaining.isSimilar(scope.heated)) return;
+        remaining.setItemMeta(scope.before.getItemMeta()); scope.slot.set((net.minecraft.world.item.ItemStack) ItemStackUtils.wrap(remaining).minecraftItem());
     }
     @Override public void close() {
         closed = true;try{if (bridge != null) { bridge.close(); bridge = null; }}finally{try{if(badge!=null)badge.close();}finally{try{machineHud.close();}finally{for (Watch value : watching.values()) if (value.task != null) value.task.cancel(); watching.clear();}}}

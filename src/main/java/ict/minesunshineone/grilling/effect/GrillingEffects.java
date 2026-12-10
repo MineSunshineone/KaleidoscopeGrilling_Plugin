@@ -33,7 +33,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
     private final java.util.concurrent.atomic.AtomicBoolean healthFailure=new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean stopping;
 
-    public GrillingEffects(AddonPlugin plugin) { super(plugin);owner=plugin;NativeInvincibleOrbit.validate();healthSave=new NativeDragonHealthSave(); }
+    public GrillingEffects(AddonPlugin plugin) { super(plugin);owner=plugin;NativeInvincibleOrbit.validate();healthSave=new NativeDragonHealthSave(this::prepareHealthSave); }
     protected Set<String> supported() { return IDS; }
     @Override public Set<String> fullySupportedIds(){return IDS.stream().filter(id->!id.equals(NUMB)).collect(java.util.stream.Collectors.toUnmodifiableSet());}
     @Override protected int effectColor(String id){return switch(id){case PREFIX+"heavy_metal"->0x70757D;case PREFIX+"heavy_metal_poisoning"->0x4F555D;case PREFIX+"dragon_blood"->0x7D1738;case PREFIX+"numb"->0xD8A22A;case PREFIX+"invincible"->0xFFD44A;default->-1;};}

@@ -545,6 +545,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.effects = new GrillingEffects(this);
         this.effects.start();
         this.advancements = new GrillingAdvancements(this);
+        getServer().getPluginManager().registerEvents(this.advancements, this);
         CraftEngine.instance().packManager().registerConfigSectionParser(this.advancements);
         this.weddingCandy = new WeddingCandy(this);
         CraftEngine.instance().packManager().registerConfigSectionParser(this.weddingCandy);

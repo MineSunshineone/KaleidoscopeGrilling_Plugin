@@ -39,10 +39,39 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
     private final ConcurrentMap<UUID, Integer> clock;
     private final AtomicBoolean clockInstalled;
     private final Field handlerField;
+    private final Field anyActiveField;
+    private final Field hasVanillaProfilesField;
+    private final Set<UUID> activeUsers;
 
     @Override
     public ConcurrentMap<UUID, Integer> clock() {
         return this.clock;
+    }
+
+    @Override
+    public void markActive(UUID actor) {
+        if (actor != null && this.activeUsers.add(actor)) {
+            setFlag(this.anyActiveField, true);
+        }
+    }
+
+    @Override
+    public void clearActive(UUID actor) {
+        if (actor != null && this.activeUsers.remove(actor) && this.activeUsers.isEmpty()) {
+            setFlag(this.anyActiveField, false);
+        }
+    }
+
+    @Override
+    public void setHasVanillaProfiles(boolean value) {
+        setFlag(this.hasVanillaProfilesField, value);
+    }
+
+    private static void setFlag(Field field, boolean value) {
+        try {
+            field.setBoolean(null, value);
+        } catch (IllegalAccessException ignored) {
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -63,8 +92,11 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             net.minecraft.world.item.ItemStack.class.getMethod("finishUsingItem", Level.class, net.minecraft.world.entity.LivingEntity.class);
             Class<?> bridge = NativeHookInstaller.injectClass(serverLoader, SkewerUseClock.class);
             this.clock = (ConcurrentMap<UUID, Integer>) bridge.getField("offsets").get(null);
+            this.activeUsers = (Set<UUID>) bridge.getField("activeUsers").get(null);
             this.clockInstalled = (AtomicBoolean) bridge.getField("installed").get(null);
             this.handlerField = bridge.getField("handler");
+            this.anyActiveField = bridge.getField("anyActive");
+            this.hasVanillaProfilesField = bridge.getField("hasVanillaProfiles");
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Native food-use methods are unavailable", error);
         }
@@ -73,6 +105,9 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             throw new IllegalStateException("Eating clock is already installed");
         }
         this.clock.clear();
+        this.activeUsers.clear();
+        setFlag(this.anyActiveField, false);
+        setFlag(this.hasVanillaProfilesField, false);
         try {
             this.handlerField.set(null, callback);
         } catch (IllegalAccessException error) {
@@ -145,6 +180,9 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
         } catch (IllegalAccessException ignored) {
         }
         this.clock.clear();
+        this.activeUsers.clear();
+        setFlag(this.anyActiveField, false);
+        setFlag(this.hasVanillaProfilesField, false);
         this.clockInstalled.set(false);
     }
 
@@ -158,13 +196,16 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             throw new IllegalStateException("Hot-food use reset rejected");
         }
         this.clock.clear();
+        this.activeUsers.clear();
+        setFlag(this.anyActiveField, false);
+        setFlag(this.hasVanillaProfilesField, false);
         this.clockInstalled.set(false);
     }
 
     public static final class ElapsedAdvice {
         @Advice.OnMethodExit
         public static void exit(@Advice.FieldValue("uuid") UUID actor, @Advice.Return(readOnly = false) int value) {
-            if (value > 0) {
+            if (value > 0 && !SkewerUseClock.offsets.isEmpty()) {
                 value = SkewerUseClock.elapsed(actor, value);
             }
         }
@@ -178,6 +219,12 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             BiFunction<String, Object[], Object> handler = SkewerUseClock.handler;
             if (handler == null) {
                 return false;
+            }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
+                net.minecraft.world.item.ItemStack held = ((net.minecraft.world.entity.LivingEntity) nativeActor).getItemInHand((InteractionHand) hand);
+                if (held.isEmpty() || held.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
+                    return false;
+                }
             }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
@@ -216,6 +263,12 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             if (handler == null) {
                 return false;
             }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
+                net.minecraft.world.item.ItemStack held = ((net.minecraft.world.entity.LivingEntity) nativeActor).getItemInHand((InteractionHand) hand);
+                if (held.isEmpty() || held.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
+                    return false;
+                }
+            }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
                 actor = living;
@@ -249,6 +302,12 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             BiFunction<String, Object[], Object> handler = SkewerUseClock.handler;
             if (handler == null) {
                 return false;
+            }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
+                net.minecraft.world.item.ItemStack held = ((net.minecraft.world.entity.LivingEntity) nativeActor).getItemInHand((InteractionHand) hand);
+                if (held.isEmpty() || held.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
+                    return false;
+                }
             }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
@@ -286,6 +345,12 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             if (handler == null) {
                 return false;
             }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
+                net.minecraft.world.item.ItemStack held = ((net.minecraft.world.entity.LivingEntity) nativeActor).getItemInHand((InteractionHand) hand);
+                if (held.isEmpty() || held.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
+                    return false;
+                }
+            }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
                 actor = living;
@@ -320,6 +385,12 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             if (active == null) {
                 return null;
             }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
+                net.minecraft.world.item.ItemStack useItem = ((net.minecraft.world.entity.LivingEntity) nativeActor).getUseItem();
+                if (useItem.isEmpty() || useItem.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
+                    return null;
+                }
+            }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
             if (bukkit instanceof LivingEntity actor) {
                 handler = active;
@@ -343,7 +414,10 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
                                  @Advice.Local("actor") LivingEntity actor,
                                  @Advice.Local("handler") BiFunction<String, Object[], Object> handler) {
             BiFunction<String, Object[], Object> active = SkewerUseClock.handler;
-            if (active == null) {
+            if (active == null || !SkewerUseClock.anyActive) {
+                return;
+            }
+            if (!SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
                 return;
             }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();
@@ -366,7 +440,10 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
         @Advice.OnMethodEnter
         public static void enter(@Advice.This Object nativeActor) {
             BiFunction<String, Object[], Object> handler = SkewerUseClock.handler;
-            if (handler == null) {
+            if (handler == null || !SkewerUseClock.anyActive) {
+                return;
+            }
+            if (!SkewerUseClock.isActive(((Entity) nativeActor).getUUID())) {
                 return;
             }
             org.bukkit.entity.Entity actor = ((Entity) nativeActor).getBukkitEntity();
@@ -385,6 +462,10 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
                                    @Advice.Local("handler") BiFunction<String, Object[], Object> handler) {
             BiFunction<String, Object[], Object> active = SkewerUseClock.handler;
             if (active == null) {
+                return null;
+            }
+            if (!SkewerUseClock.hasVanillaProfiles && !SkewerUseClock.isActive(((Entity) nativeActor).getUUID())
+                    && ((net.minecraft.world.item.ItemStack) nativeStack).get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) == null) {
                 return null;
             }
             org.bukkit.entity.Entity bukkit = ((Entity) nativeActor).getBukkitEntity();

@@ -31,6 +31,12 @@ import org.bukkit.potion.PotionEffect;
 public final class HotFoodConsumption implements Listener, AutoCloseable {
     public interface BridgeHandle extends AutoCloseable {
         ConcurrentMap<UUID, Integer> clock();
+
+        void markActive(UUID actor);
+
+        void clearActive(UUID actor);
+
+        void setHasVanillaProfiles(boolean value);
     }
 
     private record Before(Map<String, Integer> vanilla, Map<String, Integer> custom, Float saturation) { }
@@ -71,6 +77,8 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
             throw new IllegalStateException("Cannot install HotFoodUseBridgeCompat", error);
         }
         this.plugin.skewerEating().bindClock(this.bridge.clock());
+        this.bridge.setHasVanillaProfiles(this.plugin.skewerEating().hasVanillaProfiles());
+        this.plugin.skewerEating().bindVanillaProfileListener(this.bridge::setHasVanillaProfiles);
         this.plugin.skewerEating().installSounds();
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
     }
@@ -110,21 +118,28 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
                     if (values[4] != null) {
                         this.plugin.seasoningUse().stop(actor);
                         this.plugin.skewerEating().stop(actor);
+                        clearActiveUser(actor.getUniqueId());
                         yield null;
                     }
                     if (refreshingSettledSkewer(actor, force, used)) {
                         yield null;
                     }
+                    boolean tracked = false;
                     if (frame(actor) == null && (!used || force)) {
                         this.starting.remove(actor.getUniqueId());
                         if (actor.hasActiveItem() && hot(actor, actor.getActiveItem())) {
                             this.starting.put(actor.getUniqueId(), snapshot(actor));
+                            tracked = true;
                         }
                     }
                     if (!used || force) {
                         this.plugin.seasoningUse().started(actor);
                     }
-                    yield !used || force ? this.plugin.skewerEating().started(actor, (int) values[3]) : null;
+                    Object selected = !used || force ? this.plugin.skewerEating().started(actor, (int) values[3]) : null;
+                    if (tracked || selected != null || actor.hasActiveItem()) {
+                        markActiveUser(actor.getUniqueId());
+                    }
+                    yield selected;
                 }
                 case "before_release" -> {
                     LivingEntity actor = (LivingEntity) values[0];
@@ -137,6 +152,7 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
                     LivingEntity actor = (LivingEntity) values[0];
                     if (frame(actor) == null) {
                         this.starting.remove(actor.getUniqueId());
+                        clearActiveUser(actor.getUniqueId());
                     }
                     this.plugin.seasoningUse().stop(actor);
                     this.plugin.skewerEating().stop(actor);
@@ -158,6 +174,9 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
                         }
                         if (values[1] == null && value.food != null) {
                             settle(value.actor, value.food, value.before);
+                        }
+                        if (!value.actor.hasActiveItem()) {
+                            clearActiveUser(value.actor.getUniqueId());
                         }
                     }
                     yield null;
@@ -272,14 +291,32 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
         SeasoningData.apply(actor, food, this.plugin);
     }
 
+    private void markActiveUser(UUID id) {
+        BridgeHandle active = this.bridge;
+        if (active != null) {
+            active.markActive(id);
+        }
+    }
+
+    private void clearActiveUser(UUID id) {
+        BridgeHandle active = this.bridge;
+        if (active != null) {
+            active.clearActive(id);
+        }
+    }
+
     @EventHandler
     public void quit(PlayerQuitEvent event) {
-        this.starting.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        this.starting.remove(id);
+        clearActiveUser(id);
     }
 
     @EventHandler
     public void removed(EntityRemoveFromWorldEvent event) {
-        this.starting.remove(event.getEntity().getUniqueId());
+        UUID id = event.getEntity().getUniqueId();
+        this.starting.remove(id);
+        clearActiveUser(id);
     }
 
     @Override

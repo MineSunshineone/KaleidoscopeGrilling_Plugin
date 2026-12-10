@@ -6,7 +6,9 @@ import java.lang.ref.WeakReference;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -22,6 +24,8 @@ public final class NativeOilEntityBridgeLegacy {
     public static final AtomicBoolean installed = new AtomicBoolean();
     public static final AtomicBoolean active = new AtomicBoolean();
     public static final AtomicBoolean failed = new AtomicBoolean();
+    public static final AtomicBoolean anyInOil = new AtomicBoolean();
+    public static final Set<UUID> inOil = ConcurrentHashMap.newKeySet();
     public static volatile Map<Object, Object> types = Map.of();
     public static volatile Object[] tags = new Object[0];
     public static MethodHandle fluidHeight;
@@ -36,6 +40,17 @@ public final class NativeOilEntityBridgeLegacy {
     private static final Map<Object, WeakReference<Object>> touched = new WeakHashMap<>();
 
     private NativeOilEntityBridgeLegacy() { }
+
+    public static void forget(UUID id) {
+        if (id != null && inOil.remove(id) && inOil.isEmpty()) {
+            anyInOil.set(false);
+        }
+    }
+
+    public static void clearInOil() {
+        inOil.clear();
+        anyInOil.set(false);
+    }
 
     @SuppressWarnings("unchecked")
     public static void afterFluidPushing(Object actor) {
@@ -133,6 +148,9 @@ public final class NativeOilEntityBridgeLegacy {
                 }
             }
             if (inside) {
+                if (inOil.add(entity.getUUID())) {
+                    anyInOil.set(true);
+                }
                 if (boatClass == null || !boatClass.isInstance(entity.getVehicle())) {
                     if (fallDistanceIsFloat) {
                         float current = (float) fallDistanceGetFloat.invokeExact(actor);
@@ -143,6 +161,8 @@ public final class NativeOilEntityBridgeLegacy {
                     }
                 }
                 remember(actor);
+            } else if (anyInOil.get()) {
+                forget(entity.getUUID());
             }
         } catch (Throwable error) {
             disable(error);
@@ -151,11 +171,14 @@ public final class NativeOilEntityBridgeLegacy {
 
     @SuppressWarnings("unchecked")
     public static void afterFluidOnEyes(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get()) {
+            return;
+        }
+        Entity entity = (Entity) actor;
+        if (!inOil.contains(entity.getUUID())) {
             return;
         }
         try {
-            Entity entity = (Entity) actor;
             double eyeY = entity.getEyeY() - 0.1111111119389534d;
             Entity mount = entity.getVehicle();
             if (mount != null && boatClass != null && boatClass.isInstance(mount)
@@ -218,6 +241,7 @@ public final class NativeOilEntityBridgeLegacy {
 
     private static void disable(Throwable error) {
         active.set(false);
+        clearInOil();
         if (failed.compareAndSet(false, true)) {
             java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin")
                     .log(java.util.logging.Level.SEVERE, "Native oil entity physics stopped after a binding failure", error);

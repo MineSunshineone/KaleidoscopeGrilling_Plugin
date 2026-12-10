@@ -1,7 +1,10 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
 import java.lang.invoke.MethodHandle;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +20,8 @@ public final class NativeOilMotionBridge26_3 {
 
     public static volatile AtomicBoolean active = new AtomicBoolean();
     public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile AtomicBoolean anyInOil = new AtomicBoolean();
+    public static volatile Set<UUID> inOil = Set.of();
     public static volatile Map<Object, Object> types = Map.of();
     public static MethodHandle interaction;
     public static MethodHandle trackers;
@@ -27,36 +32,53 @@ public final class NativeOilMotionBridge26_3 {
 
     private NativeOilMotionBridge26_3() { }
 
-    private static Iterable<?> values(Object actor) throws Throwable {
+    private static boolean tracked(Object actor) {
+        return anyInOil.get() && inOil.contains(((Entity) actor).getUUID());
+    }
+
+    private static List<?> values(Object actor) throws Throwable {
         Object scan = interaction.invokeExact(actor);
-        return (Iterable<?>) (Object) trackers.invokeExact(scan);
+        return (List<?>) (Object) trackers.invokeExact(scan);
     }
 
     private static double depth(Object actor) throws Throwable {
+        List<?> list = values(actor);
         double result = 0;
-        for (Object value : values(actor)) {
-            if (types.containsKey((Object) fluidType.invokeExact(value))) {
-                result = Math.max(result, (double) height.invokeExact(value));
+        Map<Object, Object> oilTypes = types;
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Object value = list.get(i);
+            if (oilTypes.containsKey((Object) fluidType.invokeExact(value))) {
+                double h = (double) height.invokeExact(value);
+                if (h > result) {
+                    result = h;
+                }
             }
         }
         return result;
     }
 
     private static double maximum(Object actor) throws Throwable {
+        List<?> list = values(actor);
         double result = 0;
-        for (Object value : values(actor)) {
-            result = Math.max(result, (double) height.invokeExact(value));
+        for (int i = 0, n = list.size(); i < n; i++) {
+            double h = (double) height.invokeExact(list.get(i));
+            if (h > result) {
+                result = h;
+            }
         }
         return result;
     }
 
     private static boolean eligible(LivingEntity actor, FluidState state) throws Throwable {
-        Object group = types.get(state.typeHolder());
+        Map<Object, Object> oilTypes = types;
+        Object group = oilTypes.get(state.typeHolder());
         if (group == null || !actor.isAffectedByFluids() || actor.canStandOnFluid(state)) {
             return false;
         }
-        for (Object value : values(actor)) {
-            if (types.get((Object) fluidType.invokeExact(value)) == group && (double) height.invokeExact(value) > 0) {
+        List<?> list = values(actor);
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Object value = list.get(i);
+            if (oilTypes.get((Object) fluidType.invokeExact(value)) == group && (double) height.invokeExact(value) > 0) {
                 return true;
             }
         }
@@ -64,7 +86,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean should(boolean original, Object actor, Object state) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -76,7 +98,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean water(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -98,7 +120,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean jumpWater(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -110,8 +132,11 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     private static boolean oilEyes(Object actor) throws Throwable {
-        for (Object value : values(actor)) {
-            if (types.containsKey((Object) fluidType.invokeExact(value)) && (boolean) eyes.invokeExact(value)) {
+        List<?> list = values(actor);
+        Map<Object, Object> oilTypes = types;
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Object value = list.get(i);
+            if (oilTypes.containsKey((Object) fluidType.invokeExact(value)) && (boolean) eyes.invokeExact(value)) {
                 return true;
             }
         }
@@ -119,7 +144,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean swimEye(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -131,7 +156,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean swimFoot(boolean original, Object state, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -146,7 +171,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static double jumpHeight(double original, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -158,7 +183,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean shallow(boolean original, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -170,7 +195,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static void jump(Object actor, Object tag) throws Throwable {
-        if (active.get()) {
+        if (active.get() && tracked(actor)) {
             try {
                 if (depth(actor) > 0) {
                     ((Entity) actor).addDeltaMovement(RISE);
@@ -184,7 +209,7 @@ public final class NativeOilMotionBridge26_3 {
     }
 
     public static boolean goal(boolean original, Object actor, Object tag) {
-        if (original || !active.get() || tag != FluidTags.ENTITY_FLOATABLE) {
+        if (original || !active.get() || !tracked(actor) || tag != FluidTags.ENTITY_FLOATABLE) {
             return original;
         }
         try {

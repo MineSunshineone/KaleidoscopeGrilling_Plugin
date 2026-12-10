@@ -3,8 +3,12 @@ package ict.minesunshineone.grilling.fluid.compat;
 import java.lang.invoke.MethodHandle;
 import java.lang.ref.WeakReference;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +21,8 @@ public final class NativeOilEntityBridge26_3 {
     public static final AtomicBoolean installed = new AtomicBoolean();
     public static final AtomicBoolean active = new AtomicBoolean();
     public static final AtomicBoolean failed = new AtomicBoolean();
+    public static final AtomicBoolean anyInOil = new AtomicBoolean();
+    public static final Set<UUID> inOil = ConcurrentHashMap.newKeySet();
     public static volatile Map<Object, Object> types = Map.of();
     public static volatile Object[] tags = new Object[0];
     public static MethodHandle factory;
@@ -27,6 +33,17 @@ public final class NativeOilEntityBridge26_3 {
     private static final Map<Object, WeakReference<Object>> touched = new WeakHashMap<>();
 
     private NativeOilEntityBridge26_3() { }
+
+    public static void forget(UUID id) {
+        if (id != null && inOil.remove(id) && inOil.isEmpty()) {
+            anyInOil.set(false);
+        }
+    }
+
+    public static void clearInOil() {
+        inOil.clear();
+        anyInOil.set(false);
+    }
 
     public static Object accumulator(Object holder, Map<Object, Object> values) {
         if (!active.get()) {
@@ -56,20 +73,43 @@ public final class NativeOilEntityBridge26_3 {
         }
         try {
             Entity entity = (Entity) actor;
-            EntityFluidInteraction fluidInteraction = (EntityFluidInteraction) interaction;
+            List<?> trackerList = (List<?>) (Object) trackers.invokeExact(interaction);
+            int trackerCount = trackerList.size();
+            if (trackerCount == 0) {
+                if (anyInOil.get()) {
+                    forget(entity.getUUID());
+                }
+                return;
+            }
+            Map<Object, Object> oilTypes = types;
             boolean inside = false;
-            boolean tracked = false;
-            Map<?, ?> values = (Map<?, ?>) (Object) currents.invokeExact(interaction);
-            for (Object tracker : (Iterable<?>) (Object) trackers.invokeExact(interaction)) {
-                if (types.containsKey((Object) fluidType.invokeExact(tracker)) && (double) height.invokeExact(tracker) > 0) {
+            for (int i = 0; i < trackerCount; i++) {
+                Object tracker = trackerList.get(i);
+                if (oilTypes.containsKey((Object) fluidType.invokeExact(tracker)) && (double) height.invokeExact(tracker) > 0) {
                     inside = true;
                     break;
                 }
             }
-            for (Object tag : tags) {
+            if (inside) {
+                if (inOil.add(entity.getUUID())) {
+                    anyInOil.set(true);
+                }
+            } else if (anyInOil.get()) {
+                forget(entity.getUUID());
+            }
+            Map<?, ?> values = (Map<?, ?>) (Object) currents.invokeExact(interaction);
+            if (!inside && values.isEmpty()) {
+                return;
+            }
+            EntityFluidInteraction fluidInteraction = (EntityFluidInteraction) interaction;
+            boolean tracked = false;
+            boolean pushed = inside && entity.isPushedByFluid();
+            Object[] oilTags = tags;
+            for (int i = 0; i < oilTags.length; i++) {
+                Object tag = oilTags[i];
                 if (values.containsKey(tag)) {
                     tracked = true;
-                    if (inside && entity.isPushedByFluid()) {
+                    if (pushed) {
                         fluidInteraction.applyCurrentTo((TagKey<Fluid>) tag, entity, 0.014d);
                     }
                 }
@@ -102,6 +142,7 @@ public final class NativeOilEntityBridge26_3 {
 
     private static void disable(Throwable error) {
         active.set(false);
+        clearInOil();
         if (failed.compareAndSet(false, true)) {
             java.util.logging.Logger.getLogger("KaleidoscopeGrillingPlugin")
                     .log(java.util.logging.Level.SEVERE, "Native oil entity physics stopped after a binding failure", error);

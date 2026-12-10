@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
@@ -78,6 +79,13 @@ public final class NativeOilWorldCompat {
 
     public synchronized boolean entityPhysicsReady() {
         return this.physics != null && this.physics.ready();
+    }
+
+    public void forgetEntity(UUID id) {
+        NativeOilPhysicsHandle handle = this.physics;
+        if (handle != null) {
+            handle.forget(id);
+        }
     }
 
     public synchronized void closePhysics() {

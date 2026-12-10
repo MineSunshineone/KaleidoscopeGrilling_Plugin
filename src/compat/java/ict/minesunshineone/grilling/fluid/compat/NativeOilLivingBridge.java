@@ -2,6 +2,8 @@ package ict.minesunshineone.grilling.fluid.compat;
 
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -13,11 +15,13 @@ import org.bukkit.Bukkit;
 
 /**
  * Single-class server-loader bridge (0 inner classes) for oil breathing across MC 1.21.1-26.3.
- * Uses boatClass/boatUnderWater handles and state.getType().builtInRegistryHolder() (no 26.3-only links).
+ * Short-circuits on anyInOil & per-entity inOil set (0 ThreadLocal/world overhead for dry mobs).
  */
 public final class NativeOilLivingBridge {
     public static volatile AtomicBoolean active = new AtomicBoolean();
     public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile AtomicBoolean anyInOil = new AtomicBoolean();
+    public static volatile Set<UUID> inOil = Set.of();
     public static volatile Map<Object, Object> types = Map.of();
     public static Class<?> boatClass;
     public static MethodHandle boatUnderWater;
@@ -26,7 +30,7 @@ public final class NativeOilLivingBridge {
     private NativeOilLivingBridge() { }
 
     public static boolean begin(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get()) {
             return false;
         }
         Object[] frame = context.get();
@@ -58,7 +62,11 @@ public final class NativeOilLivingBridge {
     }
 
     public static void sample(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get()) {
+            return;
+        }
+        LivingEntity living = (LivingEntity) actor;
+        if (!inOil.contains(living.getUUID())) {
             return;
         }
         Object[] frame = context.get();
@@ -67,7 +75,6 @@ public final class NativeOilLivingBridge {
         }
         frame[1] = Boolean.FALSE;
         try {
-            LivingEntity living = (LivingEntity) actor;
             if (!living.isAlive()) {
                 return;
             }
@@ -106,7 +113,10 @@ public final class NativeOilLivingBridge {
     }
 
     private static boolean oil(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get()) {
+            return false;
+        }
+        if (!inOil.contains(((Entity) actor).getUUID())) {
             return false;
         }
         Object[] frame = context.get();

@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,6 +19,8 @@ public final class NativeOilMotionBridgeLegacy {
 
     public static volatile AtomicBoolean active = new AtomicBoolean();
     public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile AtomicBoolean anyInOil = new AtomicBoolean();
+    public static volatile Set<UUID> inOil = Set.of();
     public static volatile Map<Object, Object> types = Map.of();
     public static volatile Set<Object> oils = Set.of();
     public static MethodHandle fluidHeight;
@@ -25,6 +28,10 @@ public final class NativeOilMotionBridgeLegacy {
     public static MethodHandle nativeJump;
 
     private NativeOilMotionBridgeLegacy() { }
+
+    private static boolean tracked(Object actor) {
+        return anyInOil.get() && inOil.contains(((Entity) actor).getUUID());
+    }
 
     @SuppressWarnings("unchecked")
     private static double depth(Object actor) throws Throwable {
@@ -63,7 +70,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean should(boolean original, Object actor, Object state) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -75,7 +82,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean water(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -97,7 +104,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean jumpWater(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -120,7 +127,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean swimEye(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -132,7 +139,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean swimFoot(boolean original, Object state, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -147,7 +154,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static double jumpHeight(double original, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -159,7 +166,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean shallow(boolean original, Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !tracked(actor)) {
             return original;
         }
         try {
@@ -171,7 +178,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static void jump(Object actor, Object tag) throws Throwable {
-        if (active.get()) {
+        if (active.get() && tracked(actor)) {
             try {
                 if (depth(actor) > 0.0d) {
                     Entity entity = (Entity) actor;
@@ -186,7 +193,7 @@ public final class NativeOilMotionBridgeLegacy {
     }
 
     public static boolean goal(boolean original, Object actor) {
-        if (original || !active.get()) {
+        if (original || !active.get() || !tracked(actor)) {
             return original;
         }
         try {

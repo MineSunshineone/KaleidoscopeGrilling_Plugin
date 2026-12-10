@@ -101,6 +101,8 @@ public final class NativeOilEntityPhysics26_3 implements NativeOilPhysicsHandle 
     private final AtomicBoolean installed;
     private final AtomicBoolean active;
     private final AtomicBoolean failed;
+    private final AtomicBoolean anyInOil;
+    private final Set<java.util.UUID> inOil;
     private volatile boolean closed;
 
     private static Bound resolve(Map<String, NativeOilRegistry.Pair> pairs) throws ReflectiveOperationException {
@@ -193,6 +195,10 @@ public final class NativeOilEntityPhysics26_3 implements NativeOilPhysicsHandle 
             this.installed = (AtomicBoolean) this.bridge.getField("installed").get(null);
             this.active = (AtomicBoolean) this.bridge.getField("active").get(null);
             this.failed = (AtomicBoolean) this.bridge.getField("failed").get(null);
+            this.anyInOil = (AtomicBoolean) this.bridge.getField("anyInOil").get(null);
+            @SuppressWarnings("unchecked")
+            Set<java.util.UUID> trackedInOil = (Set<java.util.UUID>) this.bridge.getField("inOil").get(null);
+            this.inOil = trackedInOil;
             if (!this.installed.compareAndSet(false, true)) {
                 throw new IllegalStateException("Native oil entity hooks are already installed");
             }
@@ -206,6 +212,12 @@ public final class NativeOilEntityPhysics26_3 implements NativeOilPhysicsHandle 
                     helper.getField("active").set(null, this.active);
                     helper.getField("failed").set(null, this.failed);
                 }
+                for (Class<?> helper : List.of(this.itemBridge, this.livingBridge, this.motionBridge)) {
+                    helper.getField("anyInOil").set(null, this.anyInOil);
+                    helper.getField("inOil").set(null, this.inOil);
+                }
+                this.inOil.clear();
+                this.anyInOil.set(false);
                 this.failed.set(false);
                 this.active.set(false);
             } catch (ReflectiveOperationException error) {
@@ -333,12 +345,24 @@ public final class NativeOilEntityPhysics26_3 implements NativeOilPhysicsHandle 
 
     @Override
     public synchronized void enabled(boolean value) {
-        this.active.set(value && !this.closed && !this.failed.get());
+        boolean next = value && !this.closed && !this.failed.get();
+        this.active.set(next);
+        if (!next) {
+            this.inOil.clear();
+            this.anyInOil.set(false);
+        }
     }
 
     @Override
     public boolean ready() {
         return this.active.get() && !this.closed && !this.failed.get();
+    }
+
+    @Override
+    public void forget(java.util.UUID id) {
+        if (id != null && this.inOil.remove(id) && this.inOil.isEmpty()) {
+            this.anyInOil.set(false);
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -349,6 +373,8 @@ public final class NativeOilEntityPhysics26_3 implements NativeOilPhysicsHandle 
         }
         this.closed = true;
         this.active.set(false);
+        this.inOil.clear();
+        this.anyInOil.set(false);
         RuntimeException failure = null;
         try {
             NativeOilCommon.clearPaths(this.pathBridge, this.paths);

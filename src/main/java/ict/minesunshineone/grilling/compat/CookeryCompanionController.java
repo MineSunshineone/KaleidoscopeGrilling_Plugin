@@ -111,12 +111,16 @@ public final class CookeryCompanionController extends BlockEntityController {
     @Override public void onLoad() { delegate.onLoad(); initializeView(); }
     public void tick() {
         Item result = result();
-        if (kitchen instanceof PotController && hadDish && result.isEmpty()) { state.resetPot(); dirty(); }
-        hadDish = !result.isEmpty();
+        if (result == lastResult && !hadDish) {
+            return;
+        }
+        boolean empty = result.isEmpty();
+        if (kitchen instanceof PotController && hadDish && empty) { state.resetPot(); dirty(); }
+        hadDish = !empty;
         if (result == lastResult) return;
         Item previous = lastResult;
         lastResult = result;
-        if (!enabled() || result.isEmpty()) return;
+        if (!enabled() || empty) return;
         if (kitchen instanceof PotController pot && pot.stage() == net.kaleidoscope.cookery.block.entity.PotStage.BURNT && previous != null && !previous.isEmpty()) return;
         boolean heat = kitchen instanceof PotController ? !state.oil().isEmpty() : !state.seasoning().isEmpty();
         if (!heat && state.seasoning().isEmpty()) return;

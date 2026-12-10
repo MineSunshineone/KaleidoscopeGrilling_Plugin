@@ -82,7 +82,21 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
     }
     public void tick(Player player){
         if(closed)return;UUID id=player.getUniqueId(),world=player.getWorld().getUID();long ticks=player.getWorld().getGameTime(),millis=System.currentTimeMillis();
-        HotFoodBadgeClock clock;synchronized(viewers){if(closed)return;clock=viewers.compute(id,(key,old)->{if(old!=null&&old.actor==player&&old.world.equals(world))return old;if(old!=null)old.active=false;return new HotFoodBadgeClock(player,world,ticks,millis);});}clock.publish(ticks,millis);
+        HotFoodBadgeClock clock=viewers.get(id);
+        if(clock==null||!clock.active||clock.actor!=player||!clock.world.equals(world)){
+            synchronized(viewers){
+                if(closed)return;
+                HotFoodBadgeClock existing=viewers.get(id);
+                if(existing!=null&&existing.active&&existing.actor==player&&existing.world.equals(world)){
+                    clock=existing;
+                }else{
+                    if(existing!=null)existing.active=false;
+                    clock=new HotFoodBadgeClock(player,world,ticks,millis);
+                    viewers.put(id,clock);
+                }
+            }
+        }
+        clock.publish(ticks,millis);
         boolean full=clock.due(),frames=clock.frameDue();if(!full&&!frames||!canRefresh(player))return;
         clock.framesRefreshed();if(full)clock.refreshed();
         try{if(full)player.updateInventory();else if(!plugin.bookTooltips().refreshAnimatedSlots(player))clock.retryFrames();}

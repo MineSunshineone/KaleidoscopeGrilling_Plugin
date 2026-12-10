@@ -185,8 +185,12 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
     }
 
     private void clear(Inventory inventory, World world) {
+        boolean checkVanilla = this.plugin.skewerEating().hasVanillaProfiles();
         for (int index = 0; index < inventory.getSize(); index++) {
             ItemStack stack = inventory.getItem(index);
+            if (stack == null || stack.isEmpty() || (!checkVanilla && !stack.hasItemMeta())) {
+                continue;
+            }
             if (this.plugin.skewerEating().live(stack, inventory, index)) {
                 continue;
             }
@@ -238,6 +242,9 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
 
     private ItemStack maintainItemStack(Item item) {
         ItemStack stack = item.getItemStack();
+        if (stack.isEmpty() || (!stack.hasItemMeta() && !this.plugin.skewerEating().hasVanillaProfiles())) {
+            return stack;
+        }
         boolean changed = HotFoodData.clearExpired(stack, item.getWorld());
         changed |= OilBucketItems.repair(stack);
         changed |= this.plugin.grillActions().repair(stack);
@@ -253,7 +260,11 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         if (this.closed || !this.plugin.isEnabled() || !item.isValid()) {
             return;
         }
-        ItemStack stack = maintainItemStack(item);
+        ItemStack stack = item.getItemStack();
+        if (stack.isEmpty() || (!stack.hasItemMeta() && !this.plugin.skewerEating().hasVanillaProfiles())) {
+            return;
+        }
+        stack = maintainItemStack(item);
         if (HotFoodData.expiry(stack) != null) {
             watch(item);
         }

@@ -41,6 +41,8 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
     private record Definition(SkewerEatingProfile animation,SkewerEatingHud.Definition hud){ }
     private final Map<String,Definition> pending=new HashMap<>();
     private volatile Map<String,Definition> profiles=Map.of();
+    private volatile boolean vanillaProfiles;
+    private volatile java.util.function.Consumer<Boolean> vanillaProfileListener;
     private final ConcurrentMap<UUID,Use> using=new ConcurrentHashMap<>();
     private final ConcurrentMap<String,Use> tokens=new ConcurrentHashMap<>();
     private final Set<UUID> preparing=ConcurrentHashMap.newKeySet();
@@ -74,7 +76,27 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
     @Override public void preProcess(){pending.clear();failed=false;clearIdToPath();}
     @Override public void setErrorHandler(Consumer<ResourceException> handler){super.setErrorHandler(error->{failed=true;handler.accept(error);});}
     @Override protected void parseSection(Pack pack,Path path,Key id,ConfigSection data){pending.put(id.asString(),new Definition(SkewerEatingProfile.valueOf(data.getNonNullString("profile")),SkewerEatingHud.Definition.parse(data.getSection("hud"))));}
-    @Override public void postProcess(){if(!failed)profiles=Map.copyOf(pending);else plugin.getLogger().warning("Eating profile reload failed; retaining previous profiles.");}
+    @Override public void postProcess(){
+        if(!failed){
+            Map<String,Definition> next=Map.copyOf(pending);
+            profiles=next;
+            boolean hasVanilla=false;
+            for(String key:next.keySet()){
+                if(key.startsWith("minecraft:")){
+                    hasVanilla=true;
+                    break;
+                }
+            }
+            vanillaProfiles=hasVanilla;
+            java.util.function.Consumer<Boolean> listener=vanillaProfileListener;
+            if(listener!=null)listener.accept(hasVanilla);
+        }else plugin.getLogger().warning("Eating profile reload failed; retaining previous profiles.");
+    }
+    public boolean hasVanillaProfiles(){return vanillaProfiles;}
+    public void bindVanillaProfileListener(java.util.function.Consumer<Boolean> listener){
+        vanillaProfileListener=listener;
+        if(listener!=null)listener.accept(vanillaProfiles);
+    }
     /** Remove derived external consumable fields as soon as a CE profile is removed. */
     @EventHandler(priority=EventPriority.MONITOR)
     public void resourcesReloaded(ServerResourcesReloadedEvent event){

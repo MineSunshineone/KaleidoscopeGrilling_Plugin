@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -16,6 +17,8 @@ import org.bukkit.Bukkit;
 public final class NativeOilItemBridgeLegacy {
     public static volatile AtomicBoolean active = new AtomicBoolean();
     public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile AtomicBoolean anyInOil = new AtomicBoolean();
+    public static volatile Set<UUID> inOil = Set.of();
     public static volatile Map<Object, Object> types = Map.of();
     public static volatile Set<Object> oils = Set.of();
     public static MethodHandle fluidHeight;
@@ -25,7 +28,7 @@ public final class NativeOilItemBridgeLegacy {
 
     @SuppressWarnings("unchecked")
     public static boolean move(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get() || !inOil.contains(((Entity) actor).getUUID())) {
             return false;
         }
         try {

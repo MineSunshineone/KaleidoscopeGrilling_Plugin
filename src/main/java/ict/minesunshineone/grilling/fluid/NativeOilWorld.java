@@ -1,7 +1,12 @@
 package ict.minesunshineone.grilling.fluid;
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -78,6 +83,7 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
     private final Method enabledMethod;
     private final Method physicsReadyMethod;
     private final Method closePhysicsMethod;
+    private final MethodHandle forgetEntityHandle;
     private final List<AutoCloseable> caches = new ArrayList<>();
     private final List<ShapeBinding> shapes = new ArrayList<>();
     private final OilBucketEchoes placementEchoes = new OilBucketEchoes();
@@ -95,6 +101,10 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         this.enabledMethod = type.getMethod("enabled", boolean.class);
         this.physicsReadyMethod = type.getMethod("entityPhysicsReady");
         this.closePhysicsMethod = type.getMethod("closePhysics");
+        this.forgetEntityHandle = MethodHandles.publicLookup()
+                .unreflect(type.getMethod("forgetEntity", UUID.class))
+                .bindTo(compat)
+                .asType(MethodType.methodType(void.class, UUID.class));
     }
 
     public static NativeOilWorld register() {
@@ -173,6 +183,20 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
     @EventHandler
     public void quit(PlayerQuitEvent event) {
         this.placementEchoes.forget(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void entityRemoved(EntityRemoveFromWorldEvent event) {
+        if (!this.physicsInstalled) {
+            return;
+        }
+        try {
+            this.forgetEntityHandle.invokeExact(event.getEntity().getUniqueId());
+        } catch (Throwable error) {
+            if (error instanceof Error fatal) {
+                throw fatal;
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

@@ -51,6 +51,7 @@ public final class GrillController extends WorkstationController {
     private final Object container;
     private final org.bukkit.inventory.Inventory containerInventory;
     private boolean visualCookedChecked;
+    private boolean renderDirty = true;
     private int slots;
     private java.util.UUID ambienceWorld;
     private boolean ambienceLit,ambienceOccupied;
@@ -135,9 +136,9 @@ public final class GrillController extends WorkstationController {
     }
     @Override public boolean hasElement(){return true;}
     @Override public void gatherElements(java.util.function.Consumer<BlockEntityElement> consumer){consumer.accept(contents.display);}
-    @Override protected void processChanged(){contents.invalidate();}
-    @Override public void preBlockStateChange(ImmutableBlockState state){contents.invalidate();}
-    @Override public void onLoad(){refreshState=true;visualCookedChecked=false;contents.load();if(automation.owner!=null)trackAutomation();}
+    @Override protected void processChanged(){this.renderDirty=true;contents.invalidate();}
+    @Override public void preBlockStateChange(ImmutableBlockState state){this.renderDirty=true;contents.invalidate();}
+    @Override public void onLoad(){refreshState=true;visualCookedChecked=false;this.renderDirty=true;contents.load();if(automation.owner!=null)trackAutomation();}
     @Override public void onUnload(){untrackAutomation();clearAmbience();contents.unload();}
     private void clearAmbience(){if(ambienceWorld!=null){((KaleidoscopeGrillingPlugin)plugin).grillAmbience().update(ambienceWorld,blockEntity.pos,this,false,false);ambienceWorld=null;}}
     private void updateAmbience(){
@@ -349,18 +350,48 @@ public final class GrillController extends WorkstationController {
 
     @Override
     public void tick() {
-        if (automating||delivering()||!owned()) return;reconcileContainerReferences();expireAutomation();syncState();boolean cooking=lit()&&!inputs.isEmpty();process.tick(cooking);if(!cooking){render();return;}
-        if (process.ashes()) {
-            inputs.clear();
-            reset();changed();
-            var world = (org.bukkit.World) blockEntity.world.world().platformWorld();
-            if (net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(world)) world.dropItem(
-                    new org.bukkit.Location(world, blockEntity.pos.x() + .5, blockEntity.pos.y() + .5, blockEntity.pos.z() + .5),
-                    new ItemStack(Material.CHARCOAL, java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 3)));
+        if (this.automating || delivering() || !owned()) {
+            return;
+        }
+        if (this.slots != 0) {
+            reconcileContainerReferences();
+        }
+        if (this.automation.owner != null || this.automation.blockedOwner != null) {
+            expireAutomation();
+        }
+        if (this.refreshState || this.restoreLegacy) {
+            syncState();
+        }
+        boolean cooking = lit() && !this.inputs.isEmpty();
+        if (!cooking) {
+            if (this.process.cooldown > 0) {
+                this.process.tick(false);
+            }
+            if (this.renderDirty) {
+                this.renderDirty = false;
+                render();
+            }
+            return;
+        }
+        this.process.tick(true);
+        if (this.process.ashes()) {
+            this.inputs.clear();
+            reset();
+            changed();
+            org.bukkit.World world = (org.bukkit.World) this.blockEntity.world.world().platformWorld();
+            if (net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(world)) {
+                world.dropItem(
+                        new Location(world, this.blockEntity.pos.x() + 0.5, this.blockEntity.pos.y() + 0.5, this.blockEntity.pos.z() + 0.5),
+                        new ItemStack(Material.CHARCOAL, java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 3)));
+            }
+            this.renderDirty = false;
             render();
             return;
         }
-        if (process.age % 20 == 0) changed();
+        if (this.process.age % 20 == 0) {
+            changed();
+        }
+        this.renderDirty = false;
         render();
     }
     private void render(){if(owned()){

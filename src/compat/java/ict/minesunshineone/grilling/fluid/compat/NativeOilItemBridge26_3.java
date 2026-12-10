@@ -1,8 +1,10 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
 import java.lang.invoke.MethodHandle;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -15,6 +17,8 @@ import org.bukkit.Bukkit;
 public final class NativeOilItemBridge26_3 {
     public static volatile AtomicBoolean active = new AtomicBoolean();
     public static volatile AtomicBoolean failed = new AtomicBoolean();
+    public static volatile AtomicBoolean anyInOil = new AtomicBoolean();
+    public static volatile Set<UUID> inOil = Set.of();
     public static volatile Map<Object, Object> groups = Map.of();
     public static volatile Set<Object> oils = Set.of();
     public static MethodHandle interaction;
@@ -31,16 +35,22 @@ public final class NativeOilItemBridge26_3 {
     }
 
     public static boolean move(Object actor) {
-        if (!active.get()) {
+        if (!active.get() || !anyInOil.get()) {
+            return false;
+        }
+        Entity entity = (Entity) actor;
+        if (!inOil.contains(entity.getUUID())) {
             return false;
         }
         try {
             Object scan = interaction.invokeExact(actor);
-            Iterable<?> values = (Iterable<?>) (Object) trackers.invokeExact(scan);
+            List<?> values = (List<?>) (Object) trackers.invokeExact(scan);
+            int size = values.size();
             double maximum = 0;
             Object selected = null;
             boolean mixed = false;
-            for (Object tracker : values) {
+            for (int i = 0; i < size; i++) {
+                Object tracker = values.get(i);
                 double depth = (double) height.invokeExact(tracker);
                 Object group = group((Object) fluidType.invokeExact(tracker));
                 if (depth > maximum) {
@@ -56,7 +66,7 @@ public final class NativeOilItemBridge26_3 {
                 return false;
             }
             if (mixed) {
-                selected = first((Entity) actor, values, maximum);
+                selected = first(entity, values, maximum);
             }
             if (selected == null || !oils.contains(selected)) {
                 return false;
@@ -73,8 +83,9 @@ public final class NativeOilItemBridge26_3 {
         }
     }
 
-    private static boolean winner(Iterable<?> trackers, Object group, double maximum) throws Throwable {
-        for (Object tracker : trackers) {
+    private static boolean winner(List<?> trackerList, Object group, double maximum) throws Throwable {
+        for (int i = 0, n = trackerList.size(); i < n; i++) {
+            Object tracker = trackerList.get(i);
             if (group((Object) fluidType.invokeExact(tracker)) == group && (double) height.invokeExact(tracker) == maximum) {
                 return true;
             }
@@ -82,7 +93,7 @@ public final class NativeOilItemBridge26_3 {
         return false;
     }
 
-    private static Object first(Entity actor, Iterable<?> trackers, double maximum) throws Throwable {
+    private static Object first(Entity actor, List<?> trackerList, double maximum) throws Throwable {
         // Native trackers persist across frames; equal-depth types must use this frame's XYZ encounter order.
         AABB area = actor.getFluidInteractionBox();
         if (area == null) {
@@ -111,7 +122,7 @@ public final class NativeOilItemBridge26_3 {
                     pos.set(x, y, z);
                     FluidState state = level.getFluidState(pos);
                     Object group = group(state.typeHolder());
-                    if (winner(trackers, group, maximum) && y + (double) state.getHeight(level, pos) >= bottom) {
+                    if (winner(trackerList, group, maximum) && y + (double) state.getHeight(level, pos) >= bottom) {
                         return group;
                     }
                 }

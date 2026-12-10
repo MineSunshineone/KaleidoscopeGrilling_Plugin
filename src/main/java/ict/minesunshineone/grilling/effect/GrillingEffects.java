@@ -52,6 +52,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
     private static final NamespacedKey HEALED = new NamespacedKey("kaleidoscope_grilling", "dragon_healed");
     private static final NamespacedKey HEALTH_ON_QUIT = new NamespacedKey("kaleidoscope_grilling", "dragon_quit_health");
     private static final NamespacedKey INVINCIBLE_FEEDBACK = new NamespacedKey("kaleidoscope_grilling", "invincible_feedback");
+    private static final Attribute MAX_HEALTH = resolveMaxHealthAttribute();
 
     private final AutoCloseable healthSave;
     private final NumbProjection numb = new NumbProjection();
@@ -76,7 +77,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
         }
     }
 
-    private static Attribute maxHealthAttribute() {
+    private static Attribute resolveMaxHealthAttribute() {
         Attribute attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
         if (attr == null) {
             attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic.max_health"));
@@ -207,27 +208,29 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
         if (sourceTick && amplifier < 0) {
             return;
         }
-        Attribute maxHealthAttr = maxHealthAttribute();
-        AttributeInstance maximum = maxHealthAttr == null ? null : player.getAttribute(maxHealthAttr);
+        AttributeInstance maximum = MAX_HEALTH == null ? null : player.getAttribute(MAX_HEALTH);
         if (maximum == null) {
             return;
         }
         double amount = amplifier < 0 ? 0 : (amplifier > 0 ? 10 : 6);
-        double healed = player.getPersistentDataContainer().getOrDefault(HEALED, PersistentDataType.DOUBLE, 0.0);
+        PersistentDataContainer data = player.getPersistentDataContainer();
+        double healed = data.getOrDefault(HEALED, PersistentDataType.DOUBLE, 0.0);
         if (this.stopping && amount == 0 && healed > 0 && !player.isDead()) {
             rememberHealth(player);
         }
-        Double saved = player.getPersistentDataContainer().get(HEALTH_ON_QUIT, PersistentDataType.DOUBLE);
+        Double saved = data.get(HEALTH_ON_QUIT, PersistentDataType.DOUBLE);
         if (sourceTick) {
-            // The original post-tick replaces its modifier, including a same-valued
-            // persistent modifier inserted by another system, with a transient one.
             AttributeModifier old = maximum.getModifier(DRAGON_BONUS);
-            if (old != null) {
-                maximum.removeModifier(old);
+            if (old == null
+                    || old.getOperation() != AttributeModifier.Operation.ADD_NUMBER
+                    || Double.compare(old.getAmount(), amount) != 0) {
+                if (old != null) {
+                    maximum.removeModifier(old);
+                }
+                maximum.addTransientModifier(new AttributeModifier(DRAGON_BONUS, amount, AttributeModifier.Operation.ADD_NUMBER));
             }
-            maximum.addTransientModifier(new AttributeModifier(DRAGON_BONUS, amount, AttributeModifier.Operation.ADD_NUMBER));
         } else {
-            attribute(player, maxHealthAttr, DRAGON_BONUS.getKey(), amount);
+            attribute(player, MAX_HEALTH, DRAGON_BONUS.getKey(), amount);
         }
         if (amount > 0) {
             if (!player.isDead() && player.getHealth() > 0 && amount > healed
@@ -237,11 +240,11 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
             if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid()) {
                 return;
             }
-            if (!this.stopping && amplifier(player, DRAGON_BLOOD) == amplifier) {
-                player.getPersistentDataContainer().set(HEALED, PersistentDataType.DOUBLE, amount);
+            if (!this.stopping && Double.compare(amount, healed) != 0 && amplifier(player, DRAGON_BLOOD) == amplifier) {
+                data.set(HEALED, PersistentDataType.DOUBLE, amount);
             }
-        } else {
-            player.getPersistentDataContainer().remove(HEALED);
+        } else if (healed != 0.0 || data.has(HEALED)) {
+            data.remove(HEALED);
         }
         if (!player.isDead() && player.getHealth() > maximum.getValue()) {
             player.setHealth(maximum.getValue());
@@ -354,8 +357,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
         if (saved == null || !Double.isFinite(saved) || saved <= 0) {
             return;
         }
-        Attribute maxHealthAttr = maxHealthAttribute();
-        AttributeInstance attribute = maxHealthAttr == null ? null : entity.getAttribute(maxHealthAttr);
+        AttributeInstance attribute = MAX_HEALTH == null ? null : entity.getAttribute(MAX_HEALTH);
         if (attribute == null) {
             return;
         }

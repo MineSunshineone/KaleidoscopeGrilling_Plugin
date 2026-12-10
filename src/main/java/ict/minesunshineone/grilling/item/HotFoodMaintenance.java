@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import org.bukkit.Bukkit;
@@ -121,8 +122,8 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
                         return;
                     }
                     for (Entity entity : world.getChunkAt(x, z).getEntities()) {
-                        if (entity instanceof Item && Bukkit.isOwnedByCurrentRegion(entity)) {
-                            watch(entity);
+                        if (entity instanceof Item item && Bukkit.isOwnedByCurrentRegion(item)) {
+                            maintainDroppedItem(item);
                         }
                     }
                 });
@@ -161,14 +162,11 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
                     clear(player.getEnderChest(), player.getWorld());
                 }
             } else if (entity instanceof Item item) {
-                ItemStack stack = item.getItemStack();
-                boolean changed = HotFoodData.clearExpired(stack, item.getWorld());
-                changed |= OilBucketItems.repair(stack);
-                changed |= this.plugin.grillActions().repair(stack);
-                changed |= this.plugin.skewerEating().hydrate(stack);
-                changed |= this.plugin.skewerVisuals().refresh(stack);
-                if (changed) {
-                    item.setItemStack(stack);
+                ItemStack stack = maintainItemStack(item);
+                if (HotFoodData.expiry(stack) == null) {
+                    if (this.watching.remove(entity.getUniqueId(), value)) {
+                        task.cancel();
+                    }
                 }
             }
         }, () -> {
@@ -238,10 +236,37 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         restart(event.getPlayer());
     }
 
+    private ItemStack maintainItemStack(Item item) {
+        ItemStack stack = item.getItemStack();
+        boolean changed = HotFoodData.clearExpired(stack, item.getWorld());
+        changed |= OilBucketItems.repair(stack);
+        changed |= this.plugin.grillActions().repair(stack);
+        changed |= this.plugin.skewerEating().hydrate(stack);
+        changed |= this.plugin.skewerVisuals().refresh(stack);
+        if (changed) {
+            item.setItemStack(stack);
+        }
+        return stack;
+    }
+
+    private void maintainDroppedItem(Item item) {
+        if (this.closed || !this.plugin.isEnabled() || !item.isValid()) {
+            return;
+        }
+        ItemStack stack = maintainItemStack(item);
+        if (HotFoodData.expiry(stack) != null) {
+            watch(item);
+        }
+    }
+
     @EventHandler
     public void added(EntityAddToWorldEvent event) {
-        if (event.getEntity() instanceof Item) {
-            watch(event.getEntity());
+        if (event.getEntity() instanceof Item item) {
+            if (Bukkit.isOwnedByCurrentRegion(item)) {
+                maintainDroppedItem(item);
+            } else {
+                SafeScheduler.runEntity(this.plugin, item, () -> maintainDroppedItem(item));
+            }
         }
     }
 

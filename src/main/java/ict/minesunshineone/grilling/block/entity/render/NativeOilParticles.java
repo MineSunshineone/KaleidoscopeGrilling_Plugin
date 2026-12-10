@@ -2,7 +2,9 @@ package ict.minesunshineone.grilling.block.entity.render;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -50,22 +52,26 @@ public final class NativeOilParticles implements Listener, AutoCloseable {
     private boolean registerClientTickHook(KaleidoscopeGrillingPlugin plugin) {
         try {
             Class<? extends Event> eventClass = (Class<? extends Event>) Class.forName("io.papermc.paper.event.packet.ClientTickEndEvent");
-            Method getPlayer = eventClass.getMethod("getPlayer");
+            MethodHandle getPlayer = MethodHandles.publicLookup()
+                    .unreflect(eventClass.getMethod("getPlayer"))
+                    .asType(MethodType.methodType(Player.class, Event.class));
             Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.MONITOR, (listener, event) -> {
                 if (!eventClass.isInstance(event)) {
                     return;
                 }
                 try {
-                    Player player = (Player) getPlayer.invoke(event);
+                    Player player = (Player) getPlayer.invokeExact(event);
                     if (player != null) {
                         tickPlayer(player);
                     }
-                } catch (ReflectiveOperationException ignored) {
-                    // Unreachable once getPlayer is resolved
+                } catch (Throwable error) {
+                    if (error instanceof Error fatal) {
+                        throw fatal;
+                    }
                 }
             }, plugin, false);
             return true;
-        } catch (ClassNotFoundException | NoSuchMethodException legacyPaper1211) {
+        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException legacyPaper1211) {
             return false;
         }
     }

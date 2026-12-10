@@ -3,6 +3,9 @@ package ict.minesunshineone.grilling.worldgen.compat;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -292,7 +295,29 @@ public final class NativePepperTypes {
     }
 
     public static final class LegacyFeatureInterceptor {
+        private static volatile MethodHandle levelHandle;
+        private static volatile MethodHandle generatorHandle;
+        private static volatile MethodHandle randomHandle;
+        private static volatile MethodHandle originHandle;
+
         private LegacyFeatureInterceptor() { }
+
+        private static void ensureHandles(Class<?> ctxClass) throws ReflectiveOperationException {
+            if (originHandle != null) {
+                return;
+            }
+            synchronized (LegacyFeatureInterceptor.class) {
+                if (originHandle != null) {
+                    return;
+                }
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                MethodType getterType = MethodType.methodType(Object.class, Object.class);
+                levelHandle = lookup.unreflect(ctxClass.getMethod("level")).asType(getterType);
+                generatorHandle = lookup.unreflect(ctxClass.getMethod("chunkGenerator")).asType(getterType);
+                randomHandle = lookup.unreflect(ctxClass.getMethod("random")).asType(getterType);
+                originHandle = lookup.unreflect(ctxClass.getMethod("origin")).asType(getterType);
+            }
+        }
 
         @RuntimeType
         public static boolean place(@AllArguments Object[] args) throws Throwable {
@@ -301,11 +326,11 @@ public final class NativePepperTypes {
                 return false;
             }
             Object ctx = args[0];
-            Class<?> ctxClass = ctx.getClass();
-            Object level = ctxClass.getMethod("level").invoke(ctx);
-            Object generator = ctxClass.getMethod("chunkGenerator").invoke(ctx);
-            Object random = ctxClass.getMethod("random").invoke(ctx);
-            Object origin = ctxClass.getMethod("origin").invoke(ctx);
+            ensureHandles(ctx.getClass());
+            Object level = levelHandle.invokeExact(ctx);
+            Object generator = generatorHandle.invokeExact(ctx);
+            Object random = randomHandle.invokeExact(ctx);
+            Object origin = originHandle.invokeExact(ctx);
             return Boolean.TRUE.equals(current.apply(FEATURE_ID, new Object[]{level, generator, random, origin}));
         }
     }

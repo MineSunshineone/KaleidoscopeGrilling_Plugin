@@ -551,7 +551,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.rackShortcuts = new AdvancedRackShortcuts(this);
         getServer().getPluginManager().registerEvents(this.rackShortcuts, this);
         this.rackItems = new AdvancedRackItems(this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.rackItems);
+        registerManagedParser(this.rackItems);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (block, section) -> new AdvancedRackBehavior(block, this));
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (pack, path, id, section) -> new AdvancedRackItemBehavior(this));
         this.grillAmbience = new GrillAmbience(this);
@@ -562,7 +562,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.shapeUnload = new NativeShapeUnload(this.grillingShapes::close, this.worldOils::unload);
         getServer().getPluginManager().registerEvents(new AdvancedRackListener(this), this);
         this.pepperWorldgen = new PepperWorldgen(this, this.fortressWart::decoration);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.pepperWorldgen);
+        registerManagedParser(this.pepperWorldgen);
         getServer().getPluginManager().registerEvents(this.pepperWorldgen, this);
         this.pepperWorldgen.install();
         this.plantNeighborhoods = new PlantNeighborhoods(this);
@@ -578,7 +578,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                 section -> new GrassSeedLoot(section.getFloat("chance", 0.125f)));
         this.skewers = new SkewerRecipes(this);
         this.skewerVisuals = new SkewerVisuals(this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewerVisuals);
+        registerManagedParser(this.skewerVisuals);
         this.coldHouttuynia = new ColdHouttuyniaRecipe(this);
         SkewerBookRecipe.register(this);
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"), (pack, path, id, section) ->
@@ -588,15 +588,15 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.seasonings = new SeasoningIngredients(this);
         this.oils = new OilProfiles(this);
         this.vatFluids = new VatFluids(this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.vatFluids);
+        registerManagedParser(this.vatFluids);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (block, section) ->
                 new OilApplianceBehavior(block, this, section.getNonEmptyString("station")));
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_appliance"), (pack, path, id, section) ->
                 new OilApplianceItemBehavior(section.getNonNullIdentifier("block"), this));
         getServer().getPluginManager().registerEvents(new OilApplianceListener(this), this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewers);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.seasonings);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.oils);
+        registerManagedParser(this.skewers);
+        registerManagedParser(this.seasonings);
+        registerManagedParser(this.oils);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:oil_pot"), (block, section) -> new OilPotBehavior(block, this));
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:skewer_plate"), (block, section) -> new SkewerPlateBehavior(block, this));
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_plate"), (pack, path, id, section) ->
@@ -617,7 +617,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         getServer().getPluginManager().registerEvents(listener, this);
         this.skewerEating = new SkewerEating(this, listener);
         getServer().getPluginManager().registerEvents(this.skewerEating, this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.skewerEating);
+        registerManagedParser(this.skewerEating);
         this.bookTooltips = new SkewerBookTooltips(this);
         this.foodTooltips = new GrillingFoodTooltips(this);
         this.seasoningUse = new SeasoningUse(this);

@@ -3,6 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.GrillActionModels;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
@@ -10,6 +11,10 @@ import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
 import java.util.*;
@@ -17,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** A bounded presentation lease, driven by the existing owner tick rather than a new task. */
-public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
+public final class GrillActions implements NetworkItemProcessor,Listener,AutoCloseable {
     // CE's priority-0 common processor must obfuscate the companion ID after this projection.
     static final int PRIORITY=-10;
     private static final Key ID=Key.of("kaleidoscope_grilling:grill_actions"),DATA=Key.minecraft("custom_data"),MODEL=Key.minecraft("item_model");
@@ -33,7 +38,27 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
     private final AtomicBoolean reported=new AtomicBoolean();
     private volatile Set<String> modelKeys=Set.of();
     private volatile boolean closed;
-    public GrillActions(KaleidoscopeGrillingPlugin plugin){this.plugin=plugin;CraftEngine.instance().itemManager().registerGlobalNetworkItemProcessor(ID,PRIORITY,this);}
+    public GrillActions(KaleidoscopeGrillingPlugin plugin){
+        this.plugin=plugin;
+        CraftEngine.instance().itemManager().registerGlobalNetworkItemProcessor(ID,PRIORITY,this);
+        Bukkit.getPluginManager().registerEvents(this,plugin);
+        refreshModelKeys();
+    }
+    @EventHandler(priority=EventPriority.MONITOR)
+    public void onReload(CraftEngineReloadEvent event){
+        refreshModelKeys();
+    }
+    private void refreshModelKeys(){
+        if(closed)return;
+        try{
+            Set<String> keys=models().keySet();
+            if(!keys.isEmpty()){
+                modelKeys=Set.copyOf(keys);
+            }
+        }catch(RuntimeException ignored){
+            // CE items or oil profiles may not be loaded yet before first reload.
+        }
+    }
     public void start(Player player,EquipmentSlot hand,String kind,ItemStack expected){
         if(closed||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(player)||hand!=EquipmentSlot.HAND&&hand!=EquipmentSlot.OFF_HAND)return;
         GrillActionModels.duration(kind);if(!expected.equals(player.getInventory().getItem(hand)))return;stop(player);ItemStack held=player.getInventory().getItem(hand);if(held.isEmpty())return;repair(held);
@@ -115,7 +140,7 @@ public final class GrillActions implements NetworkItemProcessor,AutoCloseable {
         }for(var type:ict.minesunshineone.grilling.recipe.OilPotState.Type.values()){var profile=plugin.oils().get(type);if(profile!=null)result.put(profile.heldModel(),false);}return Map.copyOf(result);
     }
     @Override public void close(){
-        List<Use> retiring;synchronized(users){if(closed)return;closed=true;retiring=List.copyOf(users.values());for(var use:retiring)use.active=false;tokens.clear();users.clear();}CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(ID);
+        List<Use> retiring;synchronized(users){if(closed)return;closed=true;retiring=List.copyOf(users.values());for(var use:retiring)use.active=false;tokens.clear();users.clear();}HandlerList.unregisterAll(this);CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(ID);
         for (Use use : retiring) {
             SafeScheduler.runEntityOrNow(Bukkit.getPluginManager().getPlugin("CraftEngine"), use.actor, () -> clean(use.actor, use.token));
         }

@@ -35,12 +35,14 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
         var required=Set.of("resourcepack/assets/kaleidoscope_grilling/models/item/ported/hot_food_badge.json","resourcepack/assets/kaleidoscope_grilling/textures/gui/hot_food_badge.png");
         try(var source=new ZipInputStream(Objects.requireNonNull(plugin.getResource("pack.zip")))){
             java.util.zip.ZipEntry entry;while((entry=source.getNextEntry())!=null)if(required.contains(entry.getName())){byte[] value=source.readNBytes(1_048_577);if(value.length>1_048_576)throw new IOException("Oversized badge asset");assets.put(entry.getName().substring("resourcepack/".length()),value);}
-            if(assets.size()!=2)throw new IOException("Missing badge assets");
         }catch(IOException error){throw new UncheckedIOException(error);}
+        boolean hasBadgeAssets=assets.size()==2;
         var presets=new HashMap<String,com.google.gson.JsonObject>();
-        try(var source=new InputStreamReader(Objects.requireNonNull(AbstractPackManager.class.getResourceAsStream("/internal/items/_all.json")),StandardCharsets.UTF_8)){
-            var raw=com.google.gson.JsonParser.parseReader(source).getAsJsonObject();for(var entry:raw.entrySet())presets.put(Key.minecraft(entry.getKey()).asString(),entry.getValue().getAsJsonObject());
-        }catch(IOException error){throw new UncheckedIOException(error);}
+        if(hasBadgeAssets){
+            try(var source=new InputStreamReader(Objects.requireNonNull(AbstractPackManager.class.getResourceAsStream("/internal/items/_all.json")),StandardCharsets.UTF_8)){
+                var raw=com.google.gson.JsonParser.parseReader(source).getAsJsonObject();for(var entry:raw.entrySet())presets.put(Key.minecraft(entry.getKey()).asString(),entry.getValue().getAsJsonObject());
+            }catch(IOException error){throw new UncheckedIOException(error);}
+        }
         items.registerGlobalNetworkItemProcessor(ID,200,this);
         try {
             java.util.function.Consumer<Object> packCallback = context -> {
@@ -49,7 +51,9 @@ public final class HotFoodBadge implements NetworkItemProcessor,AutoCloseable {
                 }
                 try {
                     var path = ((PackWorkflowContext) context).generatedPackPath();
-                    HotFoodBadgeModels.apply(path, presets, assets);
+                    if (hasBadgeAssets) {
+                        HotFoodBadgeModels.apply(path, presets, assets);
+                    }
                     plugin.seasoningUse().prepareModels(path);
                     plugin.grillActions().prepareModels(path);
                 } catch (IOException error) {

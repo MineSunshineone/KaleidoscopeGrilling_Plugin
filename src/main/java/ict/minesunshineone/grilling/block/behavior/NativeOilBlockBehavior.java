@@ -22,7 +22,7 @@ public final class NativeOilBlockBehavior extends BukkitBlockBehavior implements
     private final KaleidoscopeGrillingPlugin plugin;
     private static final MethodHandle SOURCE;
     private static final Class<?> DUMMY;
-    static{try{SOURCE=MethodHandles.publicLookup().unreflect(Class.forName("net.minecraft.world.level.material.FluidState").getMethod("isSource")).asType(MethodType.methodType(boolean.class,Object.class));DUMMY=Class.forName("org.bukkit.craftbukkit.util.DummyLevelAccessor");}catch(ReflectiveOperationException error){throw new ExceptionInInitializerError(error);}}
+    static{try{SOURCE=MethodHandles.publicLookup().unreflect(Class.forName("net.minecraft.world.level.material.FluidState").getMethod("isSource")).asType(MethodType.methodType(boolean.class,Object.class));Class<?> dummy;try{dummy=Class.forName("org.bukkit.craftbukkit.util.DummyLevelAccessor");}catch(ClassNotFoundException legacy){dummy=Class.forName("org.bukkit.craftbukkit.util.DummyGeneratorAccess");}DUMMY=dummy;}catch(ReflectiveOperationException error){throw new ExceptionInInitializerError(error);}}
     public NativeOilBlockBehavior(BlockDefinition definition,Supplier<net.momirealms.craftengine.core.item.Item> bucket,KaleidoscopeGrillingPlugin plugin){super(definition);this.bucket=Objects.requireNonNull(bucket);this.plugin=Objects.requireNonNull(plugin);}
     @Override public void initControllerId(int id){ }
     @Override public BlockEntityController createBlockEntityController(BlockEntity entity){return new ict.minesunshineone.grilling.block.entity.NativeOilRecovery(entity,this,plugin.oilParticles());}

@@ -11,7 +11,7 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** MC 1.21.1-26.2 ItemEntity.tick() fluid-movement hook pointing to NativeOilItemBridgeLegacy. */
+/** MC 1.21.1-26.2 ItemEntity.tick() fluid-movement hook. */
 final class NativeOilItemHookLegacy {
     private static final String ITEM = NativeOilEntityPhysicsLegacy.ITEM.replace('.', '/');
     private static final String BRIDGE = NativeOilEntityPhysicsLegacy.ITEM_BRIDGE.replace('.', '/');
@@ -19,6 +19,11 @@ final class NativeOilItemHookLegacy {
     private NativeOilItemHookLegacy() { }
 
     static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder) {
+        return visitor(builder, BRIDGE);
+    }
+
+    static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, String bridgeClass) {
+        String bridgeInternal = bridgeClass.replace('.', '/');
         return builder.visit(new AsmVisitorWrapper.ForDeclaredMethods()
                 .method(named("tick").and(takesArguments(0)), (type, method, visitor, context, pool, writer, reader) ->
                         new MethodVisitor(Opcodes.ASM9, visitor) {
@@ -33,7 +38,7 @@ final class NativeOilItemHookLegacy {
                                         && "isInWater".equals(name) && "()Z".equals(descriptor)) {
                                     this.water++;
                                     super.visitInsn(Opcodes.DUP);
-                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, BRIDGE, "move", "(Ljava/lang/Object;)Z", false);
+                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, bridgeInternal, "move", "(Ljava/lang/Object;)Z", false);
                                     super.visitJumpInsn(Opcodes.IFEQ, this.nativeChoice);
                                     super.visitInsn(Opcodes.POP);
                                     super.visitJumpInsn(Opcodes.GOTO, this.afterChoice);

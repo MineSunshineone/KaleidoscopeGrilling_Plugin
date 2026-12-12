@@ -51,7 +51,8 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
     private final java.util.concurrent.atomic.AtomicBoolean boundsFailure=new java.util.concurrent.atomic.AtomicBoolean();
     public FortressWartReplacement(AddonPlugin plugin) {
         this.plugin=plugin;activation=plugin.activation();
-        NativeFortressBounds.validate();
+        String boundsUnavailable=NativeFortressBounds.unavailableReason();
+        if(boundsUnavailable!=null){plugin.getLogger().warning("Native fortress bounds unavailable ("+boundsUnavailable+"); using structure-event candidate fallback.");}
         if(!CraftEngine.instance().packManager().registerConfigSectionParser(this))throw new IllegalStateException("Fortress replacement parser already registered");
         Bukkit.getPluginManager().registerEvents(this,plugin);
     }
@@ -97,7 +98,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         });
     }
     public void decoration(Object[] context) {
-        Rules current=rules;if(!active()||current==null||current.percentage==0)return;
+        Rules current=rules;if(!active()||current==null||current.percentage==0||!NativeFortressBounds.isAvailable())return;
         try {
             var origin=LocationUtils.fromBlockPos(context[1]);int x=origin.x()>>4,z=origin.z()>>4;
             var capture=NativeFortressBounds.capture(context[0],x,z,current.structure);

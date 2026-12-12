@@ -70,7 +70,7 @@ tasks.named('compileCompatJava') {
     }
 }
 
-def includeResourcePack = providers.gradleProperty('includeResourcePack').map { it.toBoolean() }.orElse(false).get()
+def includeResourcePack = providers.gradleProperty('includeResourcePack').map { it.toBoolean() }.orElse(true).get()
 
 def bundleCraftEnginePack = tasks.register('bundleCraftEnginePack', Zip) {
     inputs.property('includeResourcePack', includeResourcePack)

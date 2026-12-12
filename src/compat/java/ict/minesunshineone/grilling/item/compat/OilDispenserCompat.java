@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.item.compat;
 
+import ict.minesunshineone.grilling.item.OilDispenser;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -16,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.CraftWorldProxy;
-import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
 
@@ -25,9 +25,9 @@ import org.bukkit.inventory.ItemStack;
  * Probes static DispenserBlock.getDispenseBehavior(BlockSource, ItemStack) (26.3+)
  * and falls back to protected DispenserBlock.getDispenseMethod(Level, ItemStack) (1.21.1-26.2).
  */
-public final class OilDispenserCompat {
+public final class OilDispenserCompat implements OilDispenser.Compat {
     private static final net.minecraft.world.item.ItemStack REFERENCE_BUCKET =
-            (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(ItemStack.of(Material.BUCKET));
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET);
 
     private static final MethodHandle STATIC_BEHAVIOR;
     private static final MethodHandle INSTANCE_METHOD;
@@ -56,9 +56,10 @@ public final class OilDispenserCompat {
         INSTANCE_METHOD = instanceHandle;
     }
 
-    private OilDispenserCompat() { }
+    public OilDispenserCompat() { }
 
-    public static void delegate(Block block, Object tile, ItemStack replacement) {
+    @Override
+    public void delegate(Block block, Object tile, ItemStack replacement) {
         if (replacement == null || replacement.isEmpty()) {
             return;
         }

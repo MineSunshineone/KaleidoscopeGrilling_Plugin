@@ -14,15 +14,16 @@ items:
           animation: eat
           has_consume_particles: false
           sound: minecraft:entity.generic.eat
-        minecraft:custom_model_data:
-          floats:
-            - 0
-          strings:
-            - ''
-            - ''
-            - ''
-            - ''
-            - ''
+        $$>=1.21.4:
+          minecraft:custom_model_data:
+            floats:
+              - 0
+            strings:
+              - ''
+              - ''
+              - ''
+              - ''
+              - ''
     model:
       type: range_dispatch
       property: custom_model_data

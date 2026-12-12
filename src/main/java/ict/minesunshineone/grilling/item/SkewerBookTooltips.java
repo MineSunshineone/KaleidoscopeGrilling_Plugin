@@ -45,11 +45,10 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
     private volatile boolean closed;
     public SkewerBookTooltips(KaleidoscopeGrillingPlugin plugin){
         NativeRecipeMenu.verify();
-        this.plugin=plugin;CraftEngine.instance().packManager().registerConfigSectionParser(this);
+        this.plugin=plugin;
         try{CraftEngine.instance().itemManager().registerGlobalNetworkItemProcessor(KEY,200,this);Bukkit.getPluginManager().registerEvents(this,plugin);}
         catch(RuntimeException|Error failure){
             try{CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(KEY);}catch(RuntimeException|Error cleanup){failure.addSuppressed(cleanup);}
-            try{CraftEngine.instance().packManager().unregisterConfigSectionParser(this);}catch(RuntimeException|Error cleanup){failure.addSuppressed(cleanup);}
             HandlerList.unregisterAll(this);throw failure;
         }
     }
@@ -143,10 +142,10 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
     @EventHandler(priority=EventPriority.MONITOR) public void reloaded(CraftEngineReloadEvent event){
         if(closed)return;var previous=rebuildTask;if(previous!=null)previous.cancel();long generation=plugin.contentGeneration();
         // display() deliberately refuses to build defaults while CE is still completing its reload.
-        rebuildTask=Bukkit.getGlobalRegionScheduler().run(plugin,task->{
+        rebuildTask=SafeScheduler.runGlobalDelayed(plugin,()->{
             if(closed||!plugin.isEnabled()||generation!=plugin.contentGeneration()||CraftEngine.instance().isReloading())return;
             try{rebuild();refresh(plugin);}catch(RuntimeException|LinkageError error){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Cannot rebuild recipe tooltip defaults; previous projection retained",error);}
-        });
+        },1L);
     }
     private static void refresh(org.bukkit.plugin.Plugin owner) {
         if (owner == null || !owner.isEnabled()) {
@@ -163,6 +162,6 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
     @Override public void close(){
         if(closed)return;closed=true;view=new View(Map.of(),Map.of());configuredIcons=Map.of();var task=rebuildTask;if(task!=null)task.cancel();HandlerList.unregisterAll(this);
         try{CraftEngine.instance().itemManager().unregisterGlobalNetworkItemProcessor(KEY);}
-        finally{try{CraftEngine.instance().packManager().unregisterConfigSectionParser(this);}finally{refresh(Bukkit.getPluginManager().getPlugin("CraftEngine"));}}
+        finally{refresh(Bukkit.getPluginManager().getPlugin("CraftEngine"));}
     }
 }

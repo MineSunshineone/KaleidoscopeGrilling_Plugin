@@ -19,121 +19,161 @@ blocks:
           default: 0
       appearances:
         north_0:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/empty
             yaw: 180
         north_1:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/fat
             yaw: 180
         north_2:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/canola
             yaw: 180
         north_3:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/secret_chili
             yaw: 180
         north_4:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/premium_chili
             yaw: 180
         south_0:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/empty
             yaw: 0
         south_1:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/fat
             yaw: 0
         south_2:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/canola
             yaw: 0
         south_3:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/secret_chili
             yaw: 0
         south_4:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/premium_chili
             yaw: 0
         east_0:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/empty
             yaw: -90
         east_1:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/fat
             yaw: -90
         east_2:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/canola
             yaw: -90
         east_3:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/secret_chili
             yaw: -90
         east_4:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/premium_chili
             yaw: -90
         west_0:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/empty
             yaw: 90
         west_1:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/fat
             yaw: 90
         west_2:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/canola
             yaw: 90
         west_3:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/secret_chili
             yaw: 90
         west_4:
-          state: minecraft:oxidized_copper_lantern
+          state:
+            $$>=1.21.9: minecraft:oxidized_copper_lantern
+            $$<1.21.9: minecraft:lantern
           transparent: true
           entity_renderer:
             item: show:kaleidoscope_grilling/oil_pot/premium_chili

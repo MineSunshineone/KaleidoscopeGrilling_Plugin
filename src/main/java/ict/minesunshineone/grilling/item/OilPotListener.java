@@ -5,6 +5,7 @@ import ict.minesunshineone.grilling.compat.KitchenOilPotBridge;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.OilPotState;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockInteractEvent;
@@ -141,7 +142,7 @@ public final class OilPotListener implements Listener {
     private void mark(Player player) {
         var adapter = BukkitAdaptor.adapt(player); if (adapter != null) adapter.updateLastSuccessfulInteractionTick(adapter.gameTicks());
         // The kitchen consumes native durability itself; refresh the type/count tooltip after its use commits.
-        player.getScheduler().run(plugin, task -> hydrate(player), null);
+        SafeScheduler.runEntity(plugin, player, () -> hydrate(player));
     }
     public void hydrate(Player player) {
         for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
@@ -153,8 +154,8 @@ public final class OilPotListener implements Listener {
             } catch (IllegalArgumentException invalid) { plugin.getLogger().warning("Invalid oil pot data retained in slot " + slot + " for " + player.getUniqueId()); }
         }
     }
-    @EventHandler public void join(PlayerJoinEvent event) { event.getPlayer().getScheduler().run(plugin, task -> hydrate(event.getPlayer()), null); }
-    @EventHandler public void reload(CraftEngineReloadEvent event) { for (var player : Bukkit.getOnlinePlayers()) player.getScheduler().run(plugin, task -> hydrate(player), null); }
+    @EventHandler public void join(PlayerJoinEvent event) { SafeScheduler.runEntity(plugin, event.getPlayer(), () -> hydrate(event.getPlayer())); }
+    @EventHandler public void reload(CraftEngineReloadEvent event) { for (var player : Bukkit.getOnlinePlayers()) SafeScheduler.runEntity(plugin, player, () -> hydrate(player)); }
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void placing(CustomBlockAttemptPlaceEvent event) {
         if (!event.customBlock().id().asString().equals(OilPotData.FALLBACK)) return;

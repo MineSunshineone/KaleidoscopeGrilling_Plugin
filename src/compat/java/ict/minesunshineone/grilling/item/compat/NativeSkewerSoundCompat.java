@@ -1,17 +1,13 @@
 package ict.minesunshineone.grilling.item.compat;
 
 import ict.minesunshineone.grilling.item.NativeSkewerSound;
-import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import net.kaleidoscope.lib.compat.EntityClassResolver;
@@ -27,13 +23,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.core.util.Key;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -51,8 +42,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 public final class NativeSkewerSoundCompat implements NativeSkewerSound.Handle {
     private static final String CONSUMABLE_CLASS = "net.minecraft.world.item.component.Consumable";
 
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final ConcurrentMap<UUID, BiFunction<Object, Object, Object>> handlers;
     private final AtomicBoolean installed;
     private final SoundEvent empty;
@@ -89,34 +79,19 @@ public final class NativeSkewerSoundCompat implements NativeSkewerSound.Handle {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Skewer sound signatures changed", error);
         }
-        this.instrumentation = NativeHookInstaller.instrumentation();
         if (!this.installed.compareAndSet(false, true)) {
             throw new IllegalStateException("Skewer sound hooks already active");
         }
         this.handlers.clear();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> changed = ConcurrentHashMap.newKeySet();
         int expectedCount = modernConsumable ? 4 : 3;
         try {
-            this.transformer = new AgentBuilder.Default()
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamic) {
-                            changed.add(type.getName());
-                        }
-                    })
-                    .type(modernConsumable
+            this.hook = NativeHookInstaller.retransform(
+                    "Skewer sound",
+                    modernConsumable
                             ? namedOneOf(Entity.class.getName(), Level.class.getName(), FoodProperties.class.getName(), CONSUMABLE_CLASS)
-                            : namedOneOf(Entity.class.getName(), Level.class.getName(), LivingEntity.class.getName()))
-                    .transform((builder, type, loader, module, domain) -> {
+                            : namedOneOf(Entity.class.getName(), Level.class.getName(), LivingEntity.class.getName()),
+                    expectedCount,
+                    (builder, type, loader, module, domain) -> {
                         String name = type.getName();
                         if (Entity.class.getName().equals(name)) {
                             return builder.visit(Advice.to(EntitySound.class).on(named("playSound").and(takesArguments(3))));
@@ -134,18 +109,11 @@ public final class NativeSkewerSoundCompat implements NativeSkewerSound.Handle {
                         }
                         return builder.visit(Advice.to(LegacyConsumeScope.class).on(named("eat").and(takesArguments(3))))
                                 .visit(Advice.to(LegacyEmitScope.class).on(named("triggerItemUseEffects").and(takesArguments(2))));
-                    })
-                    .installOn(this.instrumentation);
+                    });
         } catch (RuntimeException | Error error) {
             this.installed.set(false);
             this.handlers.clear();
             throw error;
-        }
-        if (failure.get() != null || changed.size() != expectedCount) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            this.installed.set(false);
-            this.handlers.clear();
-            throw new IllegalStateException("Skewer sound hooks incomplete: " + changed, failure.get());
         }
     }
 
@@ -210,10 +178,11 @@ public final class NativeSkewerSoundCompat implements NativeSkewerSound.Handle {
     @Override
     public void close() {
         this.handlers.clear();
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Skewer sound reset rejected");
+        try {
+            this.hook.close();
+        } finally {
+            this.installed.set(false);
         }
-        this.installed.set(false);
     }
 
     public static final class EntitySound {

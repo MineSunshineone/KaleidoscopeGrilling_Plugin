@@ -1,10 +1,6 @@
 package ict.minesunshineone.grilling.block.entity.render;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +11,6 @@ import java.util.function.Consumer;
 import java.util.function.LongPredicate;
 import java.util.random.RandomGenerator;
 import net.kaleidoscope.lib.block.DisplayTickSampling;
-import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.ChunkPos;
 import net.momirealms.craftengine.core.world.SectionPos;
@@ -23,93 +18,18 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Event;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 /** Oil owners publish positions; only the viewer's region samples and sends display particles. */
-public final class NativeOilParticles implements Listener, AutoCloseable {
+public final class NativeOilParticles implements AutoCloseable {
+    private static final int[] DENSE_RANGES = {16, 32};
     private final KaleidoscopeGrillingPlugin plugin;
     private final ConcurrentMap<UUID, ConcurrentMap<Long, ConcurrentMap<BlockPos, Object>>> active = new ConcurrentHashMap<>();
-    private final ConcurrentMap<UUID, ScheduledTask> fallbackTasks = new ConcurrentHashMap<>();
-    private final boolean nativeClientTick;
+    private final PlayerTickDispatcher dispatcher;
     private volatile boolean closed;
 
     public NativeOilParticles(KaleidoscopeGrillingPlugin plugin) {
         this.plugin = plugin;
-        this.nativeClientTick = registerClientTickHook(plugin);
-        if (!this.nativeClientTick) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                startFallbackTicker(player);
-            }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private boolean registerClientTickHook(KaleidoscopeGrillingPlugin plugin) {
-        try {
-            Class<? extends Event> eventClass = (Class<? extends Event>) Class.forName("io.papermc.paper.event.packet.ClientTickEndEvent");
-            MethodHandle getPlayer = MethodHandles.publicLookup()
-                    .unreflect(eventClass.getMethod("getPlayer"))
-                    .asType(MethodType.methodType(Player.class, Event.class));
-            Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.MONITOR, (listener, event) -> {
-                if (!eventClass.isInstance(event)) {
-                    return;
-                }
-                try {
-                    Player player = (Player) getPlayer.invokeExact(event);
-                    if (player != null) {
-                        tickPlayer(player);
-                    }
-                } catch (Throwable error) {
-                    if (error instanceof Error fatal) {
-                        throw fatal;
-                    }
-                }
-            }, plugin, false);
-            return true;
-        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException legacyPaper1211) {
-            return false;
-        }
-    }
-
-    private void startFallbackTicker(Player player) {
-        if (this.closed || this.nativeClientTick) {
-            return;
-        }
-        UUID id = player.getUniqueId();
-        ScheduledTask task = SafeScheduler.runEntityAtFixedRate(this.plugin, player, scheduled -> {
-            if (this.closed || !player.isOnline()) {
-                scheduled.cancel();
-                this.fallbackTasks.remove(id, scheduled);
-                return;
-            }
-            tickPlayer(player);
-        }, () -> this.fallbackTasks.remove(id), 1L, 1L);
-        if (task != null) {
-            ScheduledTask previous = this.fallbackTasks.put(id, task);
-            if (previous != null) {
-                previous.cancel();
-            }
-        }
-    }
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        if (!this.nativeClientTick) {
-            startFallbackTicker(event.getPlayer());
-        }
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        ScheduledTask task = this.fallbackTasks.remove(event.getPlayer().getUniqueId());
-        if (task != null) {
-            task.cancel();
-        }
+        this.dispatcher = new PlayerTickDispatcher(plugin, this::tickPlayer, null);
     }
 
     public void update(UUID world, BlockPos pos, Object owner, boolean visible) {
@@ -163,7 +83,7 @@ public final class NativeOilParticles implements Listener, AutoCloseable {
         if (sections == null) {
             return;
         }
-        List<ConcurrentMap<BlockPos, Object>> nearby = new ArrayList<>();
+        List<ConcurrentMap<BlockPos, Object>> nearby = null;
         int count = 0;
         for (int cx = (x - 31) >> 4; cx <= (x + 31) >> 4; cx++) {
             for (int cz = (z - 31) >> 4; cz <= (z + 31) >> 4; cz++) {
@@ -173,11 +93,17 @@ public final class NativeOilParticles implements Listener, AutoCloseable {
                 for (int cy = (y - 31) >> 4; cy <= (y + 31) >> 4; cy++) {
                     ConcurrentMap<BlockPos, Object> positions = sections.get(new SectionPos(cx, cy, cz).asLong());
                     if (positions != null) {
+                        if (nearby == null) {
+                            nearby = new ArrayList<>();
+                        }
                         nearby.add(positions);
                         count += positions.size();
                     }
                 }
             }
+        }
+        if (nearby == null) {
+            return;
         }
         if (count <= 1334) {
             for (ConcurrentMap<BlockPos, Object> positions : nearby) {
@@ -193,7 +119,7 @@ public final class NativeOilParticles implements Listener, AutoCloseable {
             }
         } else {
             // Dense pools use vanilla's bounded 667 trials per radius rather than scanning every oil cell.
-            for (int range : new int[]{16, 32}) {
+            for (int range : DENSE_RANGES) {
                 for (int i = 0; i < 667 && !this.closed; i++) {
                     if (random.nextInt(5) != 0) {
                         continue;
@@ -233,10 +159,7 @@ public final class NativeOilParticles implements Listener, AutoCloseable {
     @Override
     public void close() {
         this.closed = true;
-        for (ScheduledTask task : this.fallbackTasks.values()) {
-            task.cancel();
-        }
-        this.fallbackTasks.clear();
+        this.dispatcher.close();
         this.active.clear();
     }
 }

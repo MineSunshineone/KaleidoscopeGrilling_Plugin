@@ -1,6 +1,7 @@
 package ict.minesunshineone.grilling.block.behavior;
 
 import ict.minesunshineone.grilling.crop.CropRules;
+import ict.minesunshineone.grilling.crop.PepperNative;
 import ict.minesunshineone.grilling.crop.PlantNeighborhoods;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
@@ -17,7 +18,6 @@ import net.momirealms.craftengine.core.world.context.*;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.block.CraftBlockProxy;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.event.CraftEventFactoryProxy;
 import net.momirealms.craftengine.proxy.minecraft.core.BlockPosProxy;
-import net.momirealms.craftengine.proxy.minecraft.util.RandomSourceProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.*;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlocksProxy;
@@ -27,16 +27,16 @@ import org.bukkit.entity.Ravager;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 public final class GrillingCropBehavior extends BukkitBlockBehavior implements RandomTickBlock, BonemealableBlock {
     private final Property<Integer> age;
     private final Property<Boolean> red;
     private final CropBlockBehavior bonemeal;
     private final KaleidoscopeGrillingPlugin plugin;
-    private static final Method NEXT_INT = method(RandomSourceProxy.CLASS, "nextInt", int.class);
-    private static final Method NEXT_FLOAT = method(RandomSourceProxy.CLASS, "nextFloat");
-    private static final Method DESTROY = method(LevelProxy.CLASS, "destroyBlock", BlockPosProxy.CLASS, boolean.class, EntityProxy.CLASS);
+    private static final MethodHandle DESTROY = resolveDestroy();
 
     public GrillingCropBehavior(BlockDefinition block, ConfigSection section,KaleidoscopeGrillingPlugin plugin) {
         super(block);
@@ -70,7 +70,7 @@ public final class GrillingCropBehavior extends BukkitBlockBehavior implements R
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         if (red == null) return state;
         Object level = context.getLevel().minecraftWorld(), pos = LocationUtils.toBlockPos(context.getClickedPos());
-        return state.with(red, soulSand(level, pos) || (float) invoke(NEXT_FLOAT, LevelProxy.INSTANCE.getRandom(level)) < .3f);
+        return state.with(red, soulSand(level, pos) || PepperNative.nextFloat(LevelProxy.INSTANCE.getRandom(level)) < .3f);
     }
 
     @Override public void randomTick(Object block, Object[] args) {
@@ -117,7 +117,7 @@ public final class GrillingCropBehavior extends BukkitBlockBehavior implements R
     }
 
     private void grow(Object level,Object pos,ImmutableBlockState before,Object random,int[] soil,boolean[] crops){
-        if((int)invoke(NEXT_INT,random,CropRules.growthBound(soil,crops))==0)CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(level,pos,
+        if(PepperNative.nextInt(random,CropRules.growthBound(soil,crops))==0)CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(level,pos,
             blockDefinition.defaultState().with(age,before.get(age)+1).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS);
         preserveVariant(level,pos,before);
     }
@@ -152,15 +152,27 @@ public final class GrillingCropBehavior extends BukkitBlockBehavior implements R
         if (!new EntityInsideBlockEvent(entity, target).callEvent() || !(entity instanceof Ravager)) return;
         var change = new EntityChangeBlockEvent(entity, target, Material.AIR.createBlockData());
         change.setCancelled(!net.kaleidoscope.lib.compat.GameRuleCompat.mobGriefing(target.getWorld()));
-        if (change.callEvent()) invoke(DESTROY, args[1], args[2], true, args[3]);
+        if (change.callEvent()) destroyBlock(args[1], args[2], args[3]);
     }
 
-    private static Method method(Class<?> type, String name, Class<?>... params) {
-        try { return type.getMethod(name, params); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException("Missing native crop method " + name, e); }
+    private static MethodHandle resolveDestroy() {
+        try {
+            return MethodHandles.publicLookup()
+                    .unreflect(LevelProxy.CLASS.getMethod("destroyBlock", BlockPosProxy.CLASS, boolean.class, EntityProxy.CLASS))
+                    .asType(MethodType.methodType(boolean.class, Object.class, Object.class, boolean.class, Object.class));
+        } catch (ReflectiveOperationException error) {
+            throw new ExceptionInInitializerError(error);
+        }
     }
-    private static Object invoke(Method method, Object target, Object... args) {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException("Native crop operation failed: " + method.getName(), e); }
+
+    private static void destroyBlock(Object level, Object pos, Object entity) {
+        try {
+            boolean ignored = (boolean) DESTROY.invokeExact(level, pos, true, entity);
+        } catch (Throwable error) {
+            if (error instanceof Error fatal) {
+                throw fatal;
+            }
+            throw new IllegalStateException("Native crop destroyBlock failed", error);
+        }
     }
 }

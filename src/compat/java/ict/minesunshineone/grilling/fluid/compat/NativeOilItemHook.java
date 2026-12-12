@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
+import net.minecraft.world.entity.item.ItemEntity;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.ClassReader;
@@ -11,16 +12,11 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** MC 1.21.1-26.2 ItemEntity.tick() fluid-movement hook. */
-final class NativeOilItemHookLegacy {
-    private static final String ITEM = NativeOilEntityPhysicsLegacy.ITEM.replace('.', '/');
-    private static final String BRIDGE = NativeOilEntityPhysicsLegacy.ITEM_BRIDGE.replace('.', '/');
+/** Multi-version (1.21.1-26.3) ItemEntity.tick() fluid-movement hook. */
+final class NativeOilItemHook {
+    private static final String ITEM = ItemEntity.class.getName().replace('.', '/');
 
-    private NativeOilItemHookLegacy() { }
-
-    static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder) {
-        return visitor(builder, BRIDGE);
-    }
+    private NativeOilItemHook() { }
 
     static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, String bridgeClass) {
         String bridgeInternal = bridgeClass.replace('.', '/');

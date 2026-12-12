@@ -1,20 +1,14 @@
 package ict.minesunshineone.grilling.worldgen.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.core.world.chunk.ChunkGenerationStage;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
 import net.momirealms.craftengine.libraries.bytebuddy.description.method.MethodDescription;
@@ -25,7 +19,6 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.ClassWriter;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.MethodVisitor;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
@@ -39,8 +32,7 @@ public final class NativePepperDecorationCompat implements AutoCloseable {
 
     private final Field handler;
     private final Field step;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
 
     public NativePepperDecorationCompat(int stage, Consumer<Object[]> callback) {
         boolean hasVanillaSplit;
@@ -66,38 +58,18 @@ public final class NativePepperDecorationCompat implements AutoCloseable {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot inject pepper decoration bridge", error);
         }
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> changed = ConcurrentHashMap.newKeySet();
-        this.transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                 boolean loaded, DynamicType dynamic) {
-                        changed.add(type.getName());
-                    }
-                })
-                .type(namedOneOf(TARGET, CE_TARGET))
-                .transform((builder, type, loader, module, domain) -> TARGET.equals(type.getName())
+        this.hook = NativeHookInstaller.retransform(
+                "Native pepper decoration",
+                namedOneOf(TARGET, CE_TARGET),
+                2,
+                (builder, type, loader, module, domain) -> TARGET.equals(type.getName())
                         ? visitor(builder, hasVanillaSplit, hasFeaturePlacer)
-                        : captureVisitor(builder))
-                .installOn(this.instrumentation);
-        if (failure.get() != null || !changed.containsAll(Set.of(TARGET, CE_TARGET))) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native pepper decoration weaving failed: " + changed, failure.get());
-        }
+                        : captureVisitor(builder));
         try {
             this.step.setInt(null, stage);
             this.handler.set(null, callback);
         } catch (IllegalAccessException error) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            this.hook.close();
             throw new IllegalStateException(error);
         }
     }
@@ -325,9 +297,8 @@ public final class NativePepperDecorationCompat implements AutoCloseable {
             this.step.setInt(null, -1);
         } catch (IllegalAccessException error) {
             throw new IllegalStateException(error);
-        }
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Cannot restore native pepper decoration hook");
+        } finally {
+            this.hook.close();
         }
     }
 }

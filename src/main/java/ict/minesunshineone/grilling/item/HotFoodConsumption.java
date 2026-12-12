@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.HotFoodRules;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
@@ -259,7 +260,7 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
             return;
         }
         if (!Bukkit.isOwnedByCurrentRegion(actor)) {
-            actor.getScheduler().run(this.plugin, task -> settle(actor, food, before), null);
+            SafeScheduler.runEntity(this.plugin, actor, () -> settle(actor, food, before));
             return;
         }
         this.plugin.seasoningUse().finished(actor, food);

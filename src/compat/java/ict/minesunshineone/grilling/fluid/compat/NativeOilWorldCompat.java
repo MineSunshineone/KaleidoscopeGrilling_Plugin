@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
+import ict.minesunshineone.grilling.fluid.NativeOilWorld;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +15,7 @@ import net.minecraft.world.level.material.Fluid;
  * Selects EntityFluidInteraction$CurrentAccumulator (26.3+), EntityFluidInteraction trackerByFluid (26.1-26.2),
  * or fluidHeight/fluidOnEyes (1.21.1-1.21.11) lazily at runtime.
  */
-public final class NativeOilWorldCompat {
+public final class NativeOilWorldCompat implements NativeOilWorld.Backend {
     private static final String PHYSICS_26_3 = "ict.minesunshineone.grilling.fluid.compat.NativeOilEntityPhysics26_3";
     private static final String PHYSICS_26_1 = "ict.minesunshineone.grilling.fluid.compat.NativeOilEntityPhysics26_1";
 

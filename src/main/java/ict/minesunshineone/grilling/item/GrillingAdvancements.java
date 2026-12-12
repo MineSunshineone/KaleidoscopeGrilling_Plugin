@@ -296,6 +296,5 @@ public final class GrillingAdvancements extends RetainingSectionParser implement
         this.keys.clear();
         this.dirty.clear();
         HandlerList.unregisterAll(this);
-        CraftEngine.instance().packManager().unregisterConfigSectionParser(this);
     }
 }

@@ -1,58 +1,33 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
-import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.pathfinder.PathfindingContext;
-import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.isConstructor;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** MC 1.21.1-26.2 oil entity physics using Entity.fluidHeight & fluidOnEyes (zero 26.3-only links). */
-public final class NativeOilEntityPhysicsLegacy implements NativeOilPhysicsHandle {
-    static final String ENTITY = Entity.class.getName();
-    static final String ITEM = ItemEntity.class.getName();
-    static final String LIVING = LivingEntity.class.getName();
-    static final String FLOAT = FloatGoal.class.getName();
-    static final String WALK = WalkNodeEvaluator.class.getName();
-    static final String PATH_CONTEXT = PathfindingContext.class.getName();
-    static final String BRIDGE = NativeOilEntityBridgeLegacy.class.getName();
-    static final String ITEM_BRIDGE = NativeOilItemBridgeLegacy.class.getName();
-    static final String LIVING_BRIDGE = NativeOilLivingBridge.class.getName();
-    static final String MOTION_BRIDGE = NativeOilMotionBridgeLegacy.class.getName();
-    static final String PATH_BRIDGE = NativeOilPathBridge.class.getName();
+/** MC 1.21.1-1.21.11 oil entity physics using Entity.fluidHeight & fluidOnEyes (zero 26.1+/26.3-only links). */
+public final class NativeOilEntityPhysicsLegacy extends NativeOilEntityPhysicsBase {
+    private static final String ITEM_BRIDGE = NativeOilItemBridgeLegacy.class.getName();
+    private static final String MOTION_BRIDGE = NativeOilMotionBridgeLegacy.class.getName();
+    private static final Set<String> TARGETS = Set.of(ENTITY, ITEM, LIVING, FLOAT, WALK, PATH_CONTEXT);
 
     record Bound(
             Map<Object, Object> types,
@@ -83,26 +58,56 @@ public final class NativeOilEntityPhysicsLegacy implements NativeOilPhysicsHandl
             MethodHandle nativeJump
     ) { }
 
-    private final Class<?> bridge;
-    private final Class<?> itemBridge;
-    private final Class<?> livingBridge;
-    private final Class<?> motionBridge;
-    private final Class<?> pathBridge;
-    private final Bound bound;
-    private final NativeOilCommon.PathBound paths;
-    private final boolean hasTravelInFluid;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
-    private final AtomicBoolean installed;
-    private final AtomicBoolean active;
-    private final AtomicBoolean failed;
-    private final AtomicBoolean anyInOil;
-    private final Set<java.util.UUID> inOil;
-    private volatile boolean closed;
+    private record Resolved(
+            Bound bound,
+            ItemBound items,
+            NativeOilCommon.LivingBound living,
+            MotionBound motion,
+            NativeOilCommon.PathBound paths,
+            boolean hasTravelInFluid
+    ) { }
 
-    private static Bound resolve(Map<String, NativeOilRegistry.Pair> pairs, NativeOilCommon.LivingBound living)
+    private final Bound bound;
+
+    public NativeOilEntityPhysicsLegacy(Map<String, NativeOilRegistry.Pair> pairs) {
+        this(resolveAll(pairs));
+    }
+
+    private NativeOilEntityPhysicsLegacy(Resolved resolved) {
+        super(
+                "Legacy",
+                resolved.bound.types,
+                NativeOilEntityBridgeLegacy.class,
+                NativeOilItemBridgeLegacy.class,
+                NativeOilMotionBridgeLegacy.class,
+                resolved.bound,
+                resolved.items,
+                resolved.living,
+                resolved.motion,
+                resolved.paths,
+                TARGETS,
+                named(ENTITY).or(named(ITEM)).or(named(LIVING)).or(named(FLOAT)).or(named(WALK)).or(named(PATH_CONTEXT)),
+                (builder, name) -> visitor(builder, name, resolved.hasTravelInFluid)
+        );
+        this.bound = resolved.bound;
+    }
+
+    private static Resolved resolveAll(Map<String, NativeOilRegistry.Pair> pairs) {
+        try {
+            NativeOilCommon.OilTags oilTags = NativeOilCommon.createOilTags(pairs);
+            NativeOilCommon.LivingBound living = NativeOilCommon.resolveLiving(oilTags.types());
+            Bound bound = resolve(oilTags, living);
+            ItemBound items = resolveItems(bound);
+            MotionBound motion = resolveMotion(bound);
+            NativeOilCommon.PathBound paths = NativeOilCommon.resolvePaths();
+            return new Resolved(bound, items, living, motion, paths, probeTravelInFluid());
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot bind legacy native oil entity physics", error);
+        }
+    }
+
+    private static Bound resolve(NativeOilCommon.OilTags oilTags, NativeOilCommon.LivingBound living)
             throws ReflectiveOperationException {
-        NativeOilCommon.OilTags oilTags = NativeOilCommon.createOilTags(pairs);
         Entity.class.getDeclaredMethod("updateInWaterStateAndDoFluidPushing");
         Entity.class.getDeclaredMethod("updateFluidOnEyes");
         Field fluidHeightField = Entity.class.getDeclaredField("fluidHeight");
@@ -178,110 +183,16 @@ public final class NativeOilEntityPhysicsLegacy implements NativeOilPhysicsHandl
         }
     }
 
-    public NativeOilEntityPhysicsLegacy(Map<String, NativeOilRegistry.Pair> pairs) {
-        try {
-            NativeOilCommon.OilTags oilTags = NativeOilCommon.createOilTags(pairs);
-            NativeOilCommon.LivingBound living = NativeOilCommon.resolveLiving(oilTags.types());
-            this.bound = resolve(pairs, living);
-            ItemBound items = resolveItems(this.bound);
-            MotionBound motion = resolveMotion(this.bound);
-            this.paths = NativeOilCommon.resolvePaths();
-            this.hasTravelInFluid = probeTravelInFluid();
-            ClassLoader serverLoader = Entity.class.getClassLoader();
-            this.bridge = NativeHookInstaller.injectClass(serverLoader, NativeOilEntityBridgeLegacy.class);
-            this.itemBridge = NativeHookInstaller.injectClass(serverLoader, NativeOilItemBridgeLegacy.class);
-            this.livingBridge = NativeHookInstaller.injectClass(serverLoader, NativeOilLivingBridge.class);
-            this.motionBridge = NativeHookInstaller.injectClass(serverLoader, NativeOilMotionBridgeLegacy.class);
-            this.pathBridge = NativeHookInstaller.injectClass(serverLoader, NativeOilPathBridge.class);
-            this.installed = (AtomicBoolean) this.bridge.getField("installed").get(null);
-            this.active = (AtomicBoolean) this.bridge.getField("active").get(null);
-            this.failed = (AtomicBoolean) this.bridge.getField("failed").get(null);
-            this.anyInOil = (AtomicBoolean) this.bridge.getField("anyInOil").get(null);
-            @SuppressWarnings("unchecked")
-            Set<java.util.UUID> trackedInOil = (Set<java.util.UUID>) this.bridge.getField("inOil").get(null);
-            this.inOil = trackedInOil;
-            if (!this.installed.compareAndSet(false, true)) {
-                throw new IllegalStateException("Native oil entity hooks are already installed");
-            }
-            try {
-                NativeOilCommon.publish(this.bridge, this.bound);
-                NativeOilCommon.publish(this.itemBridge, items);
-                NativeOilCommon.publish(this.livingBridge, new NativeOilCommon.LivingBound(
-                        this.bound.types, living.boatClass(), living.boatUnderWater()));
-                NativeOilCommon.publish(this.motionBridge, motion);
-                NativeOilCommon.publish(this.pathBridge, this.paths);
-                for (Class<?> helper : List.of(this.itemBridge, this.livingBridge, this.motionBridge, this.pathBridge)) {
-                    helper.getField("active").set(null, this.active);
-                    helper.getField("failed").set(null, this.failed);
-                }
-                for (Class<?> helper : List.of(this.itemBridge, this.livingBridge, this.motionBridge)) {
-                    helper.getField("anyInOil").set(null, this.anyInOil);
-                    helper.getField("inOil").set(null, this.inOil);
-                }
-                this.inOil.clear();
-                this.anyInOil.set(false);
-                this.failed.set(false);
-                this.active.set(false);
-            } catch (ReflectiveOperationException error) {
-                this.installed.set(false);
-                throw error;
-            }
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot bind legacy native oil entity physics", error);
-        }
-        try {
-            this.instrumentation = NativeHookInstaller.instrumentation();
-        } catch (RuntimeException | Error error) {
-            this.active.set(false);
-            this.installed.set(false);
-            throw error;
-        }
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicInteger applied = new AtomicInteger();
-        this.transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        if (target(name)) {
-                            failure.compareAndSet(null, error);
-                        }
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                        if (target(type.getName())) {
-                            applied.incrementAndGet();
-                        }
-                    }
-                })
-                .type(named(ENTITY).or(named(ITEM)).or(named(LIVING)).or(named(FLOAT)).or(named(WALK)).or(named(PATH_CONTEXT)))
-                .transform((builder, type, loader, module, domain) -> visitor(builder, type.getName()))
-                .installOn(this.instrumentation);
-        if (failure.get() != null || applied.get() != 6) {
-            this.active.set(false);
-            if (this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                this.installed.set(false);
-            }
-            throw new IllegalStateException("Legacy native oil entity hooks were not installed", failure.get());
-        }
-    }
-
-    private static boolean target(String name) {
-        return name.equals(ENTITY) || name.equals(ITEM) || name.equals(LIVING)
-                || name.equals(FLOAT) || name.equals(WALK) || name.equals(PATH_CONTEXT);
-    }
-
-    private DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, String name) {
+    private static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, String name, boolean hasTravelInFluid) {
         if (name.equals(ITEM)) {
-            return NativeOilItemHookLegacy.visitor(builder);
+            return NativeOilItemHook.visitor(builder, ITEM_BRIDGE);
         }
         if (name.equals(LIVING)) {
-            return NativeOilMotionHookLegacy.visitor(NativeOilLivingHook.visitor(builder), this.hasTravelInFluid);
+            return NativeOilMotionHook.livingVisitor(
+                    NativeOilLivingHook.visitor(builder), hasTravelInFluid, false, MOTION_BRIDGE, NativeOilMotionHook.TravelConditionLegacy.class);
         }
         if (name.equals(FLOAT)) {
-            return builder.visit(Advice.to(NativeOilMotionHookLegacy.FloatGoalLegacy.class).on(named("canUse").and(takesArguments(0))));
+            return builder.visit(Advice.to(NativeOilMotionHook.FloatGoalLegacy.class).on(named("canUse").and(takesArguments(0))));
         }
         if (name.equals(WALK)) {
             return NativeOilPathHook.visitor(builder);
@@ -289,16 +200,9 @@ public final class NativeOilEntityPhysicsLegacy implements NativeOilPhysicsHandl
         if (name.equals(PATH_CONTEXT)) {
             return builder.visit(Advice.to(PathContextAdvice.class).on(isConstructor().and(takesArguments(2))));
         }
-        return NativeOilMotionHookLegacy.entityVisitor(builder)
+        return NativeOilMotionHook.entityVisitor(builder, MOTION_BRIDGE)
                 .visit(Advice.to(FluidPushingAdvice.class).on(named("updateInWaterStateAndDoFluidPushing").and(takesArguments(0))))
                 .visit(Advice.to(FluidOnEyesAdvice.class).on(named("updateFluidOnEyes").and(takesArguments(0))));
-    }
-
-    public static final class PathContextAdvice {
-        @Advice.OnMethodExit
-        public static void exit(@Advice.FieldValue("cache") Object cache, @Advice.Argument(1) Object actor) {
-            NativeOilPathBridge.context(cache, actor);
-        }
     }
 
     public static final class FluidPushingAdvice {
@@ -316,124 +220,24 @@ public final class NativeOilEntityPhysicsLegacy implements NativeOilPhysicsHandl
     }
 
     @Override
-    public synchronized void bindPathStates(Collection<?> values) {
-        if (this.closed) {
-            throw new IllegalStateException("Oil physics is closed");
-        }
-        Map<Object, Boolean> states = new IdentityHashMap<>();
-        try {
-            for (Object value : values) {
-                if (!(value instanceof BlockState blockState)
-                        || !this.bound.types.containsKey(blockState.getFluidState().getType().builtInRegistryHolder())
-                        || states.put(blockState, true) != null) {
-                    throw new IllegalArgumentException("Invalid or duplicate native oil path state");
-                }
-            }
-            if (states.size() != 48) {
-                throw new IllegalArgumentException("All 48 oil path states are required");
-            }
-            this.pathBridge.getField("states").set(null, Collections.unmodifiableMap(states));
-            this.pathBridge.getMethod("invalidate").invoke(null);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot bind oil path states", error);
-        }
-    }
-
-    @Override
-    public synchronized void enabled(boolean value) {
-        boolean next = value && !this.closed && !this.failed.get();
-        this.active.set(next);
-        if (!next) {
-            this.inOil.clear();
-            this.anyInOil.set(false);
-        }
-    }
-
-    @Override
-    public boolean ready() {
-        return this.active.get() && !this.closed && !this.failed.get();
-    }
-
-    @Override
-    public void forget(java.util.UUID id) {
-        if (id != null && this.inOil.remove(id) && this.inOil.isEmpty()) {
-            this.anyInOil.set(false);
-        }
+    protected void clearBridgeFields() throws ReflectiveOperationException {
+        this.bridge.getField("types").set(null, Map.of());
+        this.bridge.getField("tags").set(null, new Object[0]);
+        this.itemBridge.getField("types").set(null, Map.of());
+        this.itemBridge.getField("oils").set(null, Set.of());
+        this.livingBridge.getField("types").set(null, Map.of());
+        this.motionBridge.getField("types").set(null, Map.of());
+        this.motionBridge.getField("oils").set(null, Set.of());
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    public synchronized void close() {
-        if (this.closed) {
-            return;
-        }
-        this.closed = true;
-        this.active.set(false);
-        this.inOil.clear();
-        this.anyInOil.set(false);
-        RuntimeException failure = null;
-        try {
-            NativeOilCommon.clearPaths(this.pathBridge, this.paths);
-        } catch (ReflectiveOperationException | RuntimeException error) {
-            failure = new IllegalStateException("Cannot clear native oil path physics", error);
-        }
-        try {
-            this.bridge.getField("types").set(null, Map.of());
-            this.bridge.getField("tags").set(null, new Object[0]);
-            this.itemBridge.getField("types").set(null, Map.of());
-            this.itemBridge.getField("oils").set(null, Set.of());
-            this.livingBridge.getField("types").set(null, Map.of());
-            this.motionBridge.getField("types").set(null, Map.of());
-            this.motionBridge.getField("oils").set(null, Set.of());
-            Map<Object, WeakReference<Object>> touched = (Map<Object, WeakReference<Object>>) this.bridge.getMethod("drain").invoke(null);
-            for (Map.Entry<Object, WeakReference<Object>> entry : touched.entrySet()) {
-                try {
-                    Object actor = entry.getValue().get();
-                    if (actor == null) {
-                        continue;
-                    }
-                    org.bukkit.entity.Entity entity = ((Entity) actor).getBukkitEntity();
-                    Runnable clear = () -> {
-                        try {
-                            Object2DoubleMap<Object> heights = (Object2DoubleMap<Object>) (Object) this.bound.fluidHeight.invokeExact(actor);
-                            Set<Object> eyes = (Set<Object>) (Object) this.bound.fluidOnEyes.invokeExact(actor);
-                            for (Object tag : this.bound.tags) {
-                                heights.removeDouble(tag);
-                                eyes.remove(tag);
-                            }
-                        } catch (Throwable error) {
-                            throw new IllegalStateException("Cannot remove legacy native oil entity heights", error);
-                        }
-                    };
-                    NativeOilCommon.runEntityCleanup(entity, clear);
-                } catch (Throwable error) {
-                    if (failure == null) {
-                        failure = new IllegalStateException("Cannot clear legacy native oil entity physics", error);
-                    } else {
-                        failure.addSuppressed(error);
-                    }
-                }
-            }
-        } catch (Throwable error) {
-            if (failure == null) {
-                failure = new IllegalStateException("Cannot clear legacy native oil entity physics", error);
-            } else {
-                failure.addSuppressed(error);
-            }
-        } finally {
-            if (this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                this.installed.set(false);
-            } else {
-                IllegalStateException error = new IllegalStateException("Could not restore legacy native oil entity methods");
-                if (failure == null) {
-                    failure = error;
-                } else {
-                    failure.addSuppressed(error);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
+    protected void cleanupEntityEntry(Object key, Object actor) throws Throwable {
+        Object2DoubleMap<Object> heights = (Object2DoubleMap<Object>) (Object) this.bound.fluidHeight.invokeExact(actor);
+        Set<Object> eyes = (Set<Object>) (Object) this.bound.fluidOnEyes.invokeExact(actor);
+        for (Object tag : this.bound.tags) {
+            heights.removeDouble(tag);
+            eyes.remove(tag);
         }
     }
 }

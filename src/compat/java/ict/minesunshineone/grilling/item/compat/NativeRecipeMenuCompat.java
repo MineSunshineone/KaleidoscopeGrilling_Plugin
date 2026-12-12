@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.item.compat;
 
+import ict.minesunshineone.grilling.item.NativeRecipeMenu;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -18,7 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /** Re-send only projected slots through vanilla's synchronizer/state counter, without inventory writes. */
-public final class NativeRecipeMenuCompat {
+public final class NativeRecipeMenuCompat implements NativeRecipeMenu.Compat {
     private static final MethodHandle SYNC;
 
     static {
@@ -33,11 +34,13 @@ public final class NativeRecipeMenuCompat {
         }
     }
 
-    private NativeRecipeMenuCompat() { }
+    public NativeRecipeMenuCompat() { }
 
-    public static void verify() { }
+    @Override
+    public void verify() { }
 
-    public static boolean refreshPlayer(Player viewer, Predicate<ItemStack> animated, BooleanSupplier active) {
+    @Override
+    public boolean refreshPlayer(Player viewer, Predicate<ItemStack> animated, BooleanSupplier active) {
         if (!active.getAsBoolean()) {
             return false;
         }
@@ -48,7 +51,8 @@ public final class NativeRecipeMenuCompat {
                 && actor.containerMenu == menu);
     }
 
-    public static boolean refreshMenu(Object rawMenu, Predicate<ItemStack> animated, BooleanSupplier current) {
+    @Override
+    public boolean refreshMenu(Object rawMenu, Predicate<ItemStack> animated, BooleanSupplier current) {
         try {
             if (!current.getAsBoolean()) {
                 return false;

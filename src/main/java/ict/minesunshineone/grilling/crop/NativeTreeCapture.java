@@ -1,6 +1,5 @@
 package ict.minesunshineone.grilling.crop;
 
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -55,17 +55,12 @@ public final class NativeTreeCapture {
             Spot key = spot(origin);
             Pending token = new Pending(valid);
             this.pending.put(key, token);
-            try {
-                Bukkit.getRegionScheduler().execute(this.plugin, world, origin.getBlockX() >> 4, origin.getBlockZ() >> 4,
-                        () -> this.pending.remove(key, token));
+            if (SafeScheduler.runRegion(this.plugin, world, origin.getBlockX() >> 4, origin.getBlockZ() >> 4,
+                    () -> this.pending.remove(key, token))) {
                 return true;
-            } catch (RuntimeException error) {
-                this.pending.remove(key, token);
-                if (this.plugin.isEnabled()) {
-                    this.plugin.getLogger().log(Level.WARNING, "Cannot watch native pepper tree capture", error);
-                }
-                return false;
             }
+            this.pending.remove(key, token);
+            return false;
         }
 
         boolean allowed(Location origin, List<BlockState> blocks) {
@@ -124,35 +119,35 @@ public final class NativeTreeCapture {
         }
     }
 
+    public interface Compat {
+        boolean active(Object level);
+
+        boolean propose(Object level, List<Change> changes, BooleanSupplier valid);
+    }
+
     private static final String COMPAT_CLASS = "ict.minesunshineone.grilling.crop.compat.NativeTreeCaptureCompat";
-    private static volatile Method activeMethod;
-    private static volatile Method proposeMethod;
+    private static volatile Compat compat;
 
     private NativeTreeCapture() { }
 
-    public static boolean active(Object level) {
-        try {
-            Method method = activeMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("active", Object.class);
-                activeMethod = method;
+    private static Compat compat() {
+        Compat instance = compat;
+        if (instance == null) {
+            try {
+                instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
+                compat = instance;
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot initialize NativeTreeCaptureCompat", error);
             }
-            return (boolean) method.invoke(null, level);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Native tree capture active check failed", error);
         }
+        return instance;
+    }
+
+    public static boolean active(Object level) {
+        return compat().active(level);
     }
 
     public static boolean propose(Object level, List<Change> changes, BooleanSupplier valid) {
-        try {
-            Method method = proposeMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("propose", Object.class, List.class, BooleanSupplier.class);
-                proposeMethod = method;
-            }
-            return (boolean) method.invoke(null, level, changes, valid);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Native tree capture propose failed", error);
-        }
+        return compat().propose(level, changes, valid);
     }
 }

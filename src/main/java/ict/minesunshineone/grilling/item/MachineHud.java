@@ -168,67 +168,36 @@ public final class MachineHud implements AutoCloseable {
         }
     }
 
-    private static final String COMPAT = "ict.minesunshineone.grilling.item.compat.MachineHudCompat";
-    private static volatile java.lang.reflect.Method blockRangeMethod;
-    private static volatile java.lang.reflect.Method entityRangeMethod;
-    private static volatile java.lang.reflect.Method rootVehicleMethod;
-    private static volatile java.lang.reflect.Method pickableMethod;
+    public interface Compat {
+        double blockInteractionRange(Player player);
 
-    private static double blockInteractionRange(Player player) {
-        try {
-            java.lang.reflect.Method m = blockRangeMethod;
-            if (m == null) {
-                m = Class.forName(COMPAT).getMethod("blockInteractionRange", Player.class);
-                blockRangeMethod = m;
-            }
-            return (double) m.invoke(null, player);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot read blockInteractionRange", error);
-        }
+        double entityInteractionRange(Player player);
+
+        Object rootVehicle(Player player);
+
+        boolean isPickable(Entity entity, Object vehicle);
     }
 
-    private static double entityInteractionRange(Player player) {
-        try {
-            java.lang.reflect.Method m = entityRangeMethod;
-            if (m == null) {
-                m = Class.forName(COMPAT).getMethod("entityInteractionRange", Player.class);
-                entityRangeMethod = m;
-            }
-            return (double) m.invoke(null, player);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot read entityInteractionRange", error);
-        }
-    }
+    private static final String COMPAT_CLASS = "ict.minesunshineone.grilling.item.compat.MachineHudCompat";
+    private static volatile Compat compat;
 
-    private static Object rootVehicle(Player player) {
-        try {
-            java.lang.reflect.Method m = rootVehicleMethod;
-            if (m == null) {
-                m = Class.forName(COMPAT).getMethod("rootVehicle", Player.class);
-                rootVehicleMethod = m;
+    private static Compat compat() {
+        Compat instance = compat;
+        if (instance == null) {
+            try {
+                instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
+                compat = instance;
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot initialize MachineHudCompat", error);
             }
-            return m.invoke(null, player);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot read rootVehicle", error);
         }
-    }
-
-    private static boolean pickable(Entity entity, Object vehicle) {
-        try {
-            java.lang.reflect.Method m = pickableMethod;
-            if (m == null) {
-                m = Class.forName(COMPAT).getMethod("isPickable", Entity.class, Object.class);
-                pickableMethod = m;
-            }
-            return (boolean) m.invoke(null, entity, vehicle);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot check entity pickable state", error);
-        }
+        return instance;
     }
 
     private MachineHudText.Frame target(Player player) {
-        double blocks = blockInteractionRange(player);
-        double entities = entityInteractionRange(player);
+        Compat nativeCompat = compat();
+        double blocks = nativeCompat.blockInteractionRange(player);
+        double entities = nativeCompat.entityInteractionRange(player);
         double range = Math.max(blocks, entities);
         if (!Double.isFinite(range) || range <= 0 || range > 64 || blocks <= 0) {
             return null;
@@ -255,9 +224,9 @@ public final class MachineHud implements AutoCloseable {
         if (hit == null || hit.getHitBlock() == null) {
             return null;
         }
-        Object vehicle = rootVehicle(player);
+        Object vehicle = nativeCompat.rootVehicle(player);
         RayTraceResult actor = entities > 0
-                ? world.rayTraceEntities(eye, direction, entities, 0.1, entity -> entity != player && pickable(entity, vehicle))
+                ? world.rayTraceEntities(eye, direction, entities, 0.1, entity -> entity != player && nativeCompat.isPickable(entity, vehicle))
                 : null;
         if (actor != null && actor.getHitPosition().distanceSquared(eye.toVector()) < hit.getHitPosition().distanceSquared(eye.toVector())) {
             return null;

@@ -1,5 +1,7 @@
 package ict.minesunshineone.grilling.fluid.compat;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
@@ -11,21 +13,16 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** MC 1.21.1-26.2 ASM visitors (handles 1.21.1 travel vs 1.21.2+ travelInFluid, no isInShallowFluid requirement). */
-final class NativeOilMotionHookLegacy {
-    private static final String ENTITY = NativeOilEntityPhysicsLegacy.ENTITY.replace('.', '/');
-    private static final String LIVING = NativeOilEntityPhysicsLegacy.LIVING.replace('.', '/');
-    private static final String BRIDGE = NativeOilEntityPhysicsLegacy.MOTION_BRIDGE.replace('.', '/');
+/** Multi-version (1.21.1-26.3) ASM visitors for Entity swimming/crawling and LivingEntity travel/jump. */
+final class NativeOilMotionHook {
+    private static final String ENTITY = Entity.class.getName().replace('.', '/');
+    private static final String LIVING = LivingEntity.class.getName().replace('.', '/');
 
-    private NativeOilMotionHookLegacy() { }
+    private NativeOilMotionHook() { }
 
     private static void wrap(MethodVisitor visitor, String bridgeInternal, String method, String input, String result) {
         visitor.visitVarInsn(Opcodes.ALOAD, 0);
         visitor.visitMethodInsn(Opcodes.INVOKESTATIC, bridgeInternal, method, "(" + input + "Ljava/lang/Object;)" + result, false);
-    }
-
-    static DynamicType.Builder<?> entityVisitor(DynamicType.Builder<?> builder) {
-        return entityVisitor(builder, BRIDGE);
     }
 
     static DynamicType.Builder<?> entityVisitor(DynamicType.Builder<?> builder, String bridgeClass) {
@@ -97,13 +94,10 @@ final class NativeOilMotionHookLegacy {
                 .readerFlags(ClassReader.EXPAND_FRAMES));
     }
 
-    static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, boolean hasTravelInFluid) {
-        return visitor(builder, hasTravelInFluid, BRIDGE, TravelConditionLegacy.class);
-    }
-
-    static DynamicType.Builder<?> visitor(
+    static DynamicType.Builder<?> livingVisitor(
             DynamicType.Builder<?> builder,
             boolean hasTravelInFluid,
+            boolean requireShallow,
             String bridgeClass,
             Class<?> travelConditionAdvice
     ) {
@@ -129,7 +123,7 @@ final class NativeOilMotionHookLegacy {
 
                             @Override
                             public void visitEnd() {
-                                if (this.calls < 1) {
+                                if (requireShallow ? this.calls != 1 : this.calls < 1) {
                                     throw new IllegalStateException("Native fluid travel choice changed in " + travelMethod + ": " + this.calls);
                                 }
                                 super.visitEnd();
@@ -141,6 +135,7 @@ final class NativeOilMotionHookLegacy {
                             private int starts;
                             private int heights;
                             private int water;
+                            private int shallow;
                             private int jumps;
 
                             @Override
@@ -171,6 +166,7 @@ final class NativeOilMotionHookLegacy {
                                         wrap(this.mv, bridgeInternal, "jumpWater", "Z", "Z");
                                     }
                                     if ("isInShallowFluid".equals(name) && "(Lnet/minecraft/tags/TagKey;)Z".equals(desc)) {
+                                        this.shallow++;
                                         wrap(this.mv, bridgeInternal, "shallow", "Z", "Z");
                                     }
                                 }
@@ -181,15 +177,61 @@ final class NativeOilMotionHookLegacy {
 
                             @Override
                             public void visitEnd() {
-                                if (this.starts != 1 || this.heights < 1 || this.water != 1 || this.jumps != 2) {
-                                    throw new IllegalStateException("Native legacy fluid jump layout changed: "
-                                            + this.starts + "/" + this.heights + "/" + this.water + "/" + this.jumps);
+                                boolean invalid = requireShallow
+                                        ? (this.starts != 1 || this.heights != 2 || this.water != 1 || this.shallow != 1 || this.jumps != 2)
+                                        : (this.starts != 1 || this.heights < 1 || this.water != 1 || this.jumps != 2);
+                                if (invalid) {
+                                    throw new IllegalStateException("Native fluid jump layout changed: "
+                                            + this.starts + "/" + this.heights + "/" + this.water + "/" + this.shallow + "/" + this.jumps);
                                 }
                                 super.visitEnd();
                             }
                         })
                 .writerFlags(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS)
                 .readerFlags(ClassReader.EXPAND_FRAMES));
+    }
+
+    public static final class TravelCondition26_3 {
+        @Advice.OnMethodExit
+        public static void exit(
+                @Advice.This Object actor,
+                @Advice.Argument(0) Object state,
+                @Advice.Return(readOnly = false) boolean result
+        ) {
+            result = NativeOilMotionBridge26_3.should(result, actor, state);
+        }
+    }
+
+    public static final class FloatGoal26_3 {
+        @Advice.OnMethodExit
+        public static void exit(
+                @Advice.FieldValue("mob") Object actor,
+                @Advice.FieldValue("fluid") Object tag,
+                @Advice.Return(readOnly = false) boolean result
+        ) {
+            result = NativeOilMotionBridge26_3.goal(result, actor, tag);
+        }
+    }
+
+    public static final class TravelCondition26_1 {
+        @Advice.OnMethodExit
+        public static void exit(
+                @Advice.This Object actor,
+                @Advice.Argument(0) Object state,
+                @Advice.Return(readOnly = false) boolean result
+        ) {
+            result = NativeOilMotionBridge26_1.should(result, actor, state);
+        }
+    }
+
+    public static final class FloatGoal26_1 {
+        @Advice.OnMethodExit
+        public static void exit(
+                @Advice.FieldValue("mob") Object actor,
+                @Advice.Return(readOnly = false) boolean result
+        ) {
+            result = NativeOilMotionBridge26_1.goal(result, actor);
+        }
     }
 
     public static final class TravelConditionLegacy {

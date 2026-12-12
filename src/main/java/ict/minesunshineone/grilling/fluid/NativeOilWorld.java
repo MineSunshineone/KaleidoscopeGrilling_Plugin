@@ -2,11 +2,6 @@ package ict.minesunshineone.grilling.fluid;
 
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.reflect.Method;
-import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
@@ -75,15 +71,25 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         }
     };
 
-    private final Object compat;
-    private final Method hasIdMethod;
-    private final Method bindBlockStatesMethod;
-    private final Method installPhysicsMethod;
-    private final Method bindPathStatesMethod;
-    private final Method enabledMethod;
-    private final Method physicsReadyMethod;
-    private final Method closePhysicsMethod;
-    private final MethodHandle forgetEntityHandle;
+    public interface Backend {
+        boolean hasId(String id);
+
+        AutoCloseable bindBlockStates(String id, Object bucketStack, Object[] states) throws ReflectiveOperationException;
+
+        void installEntityPhysics();
+
+        void bindPathStates(Collection<?> states);
+
+        void enabled(boolean value);
+
+        boolean entityPhysicsReady();
+
+        void forgetEntity(UUID id);
+
+        void closePhysics();
+    }
+
+    private final Backend compat;
     private final List<AutoCloseable> caches = new ArrayList<>();
     private final List<ShapeBinding> shapes = new ArrayList<>();
     private final OilBucketEchoes placementEchoes = new OilBucketEchoes();
@@ -91,26 +97,14 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
     private volatile boolean ready;
     private boolean physicsInstalled;
 
-    private NativeOilWorld(Object compat) throws ReflectiveOperationException {
+    private NativeOilWorld(Backend compat) {
         this.compat = Objects.requireNonNull(compat, "compat");
-        Class<?> type = compat.getClass();
-        this.hasIdMethod = type.getMethod("hasId", String.class);
-        this.bindBlockStatesMethod = type.getMethod("bindBlockStates", String.class, Object.class, Object[].class);
-        this.installPhysicsMethod = type.getMethod("installEntityPhysics");
-        this.bindPathStatesMethod = type.getMethod("bindPathStates", Collection.class);
-        this.enabledMethod = type.getMethod("enabled", boolean.class);
-        this.physicsReadyMethod = type.getMethod("entityPhysicsReady");
-        this.closePhysicsMethod = type.getMethod("closePhysics");
-        this.forgetEntityHandle = MethodHandles.publicLookup()
-                .unreflect(type.getMethod("forgetEntity", UUID.class))
-                .bindTo(compat)
-                .asType(MethodType.methodType(void.class, UUID.class));
     }
 
     public static NativeOilWorld register() {
         try {
             Class<?> type = Class.forName(COMPAT_CLASS, true, NativeOilWorld.class.getClassLoader());
-            Object compat = type.getMethod("register").invoke(null);
+            Backend compat = (Backend) type.getMethod("register").invoke(null);
             return new NativeOilWorld(compat);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot register native world oils", error);
@@ -126,35 +120,20 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
     }
 
     public boolean entityPhysicsReady() {
-        if (!this.physicsInstalled) {
-            return false;
-        }
-        try {
-            return (boolean) this.physicsReadyMethod.invoke(this.compat);
-        } catch (ReflectiveOperationException error) {
-            return false;
-        }
+        return this.physicsInstalled && this.compat.entityPhysicsReady();
     }
 
     public synchronized void installEntityPhysics(ClassLoader loader) {
         if (this.closed || this.physicsInstalled) {
             throw new IllegalStateException("Native oil entity physics lifecycle is not installable");
         }
-        try {
-            this.installPhysicsMethod.invoke(this.compat);
-            this.physicsInstalled = true;
-            if (this.ready) {
-                List<Object> allStates = this.shapes.stream().flatMap(shape -> shape.states.stream()).toList();
-                this.bindPathStatesMethod.invoke(this.compat, allStates);
-            }
-            this.enabledMethod.invoke(this.compat, this.ready);
-        } catch (ReflectiveOperationException error) {
-            Throwable cause = error.getCause() != null ? error.getCause() : error;
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new IllegalStateException("Cannot install native oil entity physics", cause);
+        this.compat.installEntityPhysics();
+        this.physicsInstalled = true;
+        if (this.ready) {
+            List<Object> allStates = this.shapes.stream().flatMap(shape -> shape.states.stream()).toList();
+            this.compat.bindPathStates(allStates);
         }
+        this.compat.enabled(this.ready);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -190,13 +169,7 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         if (!this.physicsInstalled) {
             return;
         }
-        try {
-            this.forgetEntityHandle.invokeExact(event.getEntity().getUniqueId());
-        } catch (Throwable error) {
-            if (error instanceof Error fatal) {
-                throw fatal;
-            }
-        }
+        this.compat.forgetEntity(event.getEntity().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -228,7 +201,7 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         World world = block.getWorld();
         EquipmentSlot hand = event.getHand();
         if (event.getBucket() == Material.BUCKET && hand != null
-                && player.getInventory().getItem(hand).equals(new ItemStack(Material.BUCKET))
+                && isSinglePlainBucket(player.getInventory().getItem(hand))
                 && this.placementEchoes.consume(player.getUniqueId(), world.getUID(), block.getX(), block.getY(), block.getZ(), hand, world.getGameTime())) {
             event.setCancelled(true);
             return;
@@ -239,12 +212,12 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         }
     }
 
+    private static boolean isSinglePlainBucket(ItemStack item) {
+        return item != null && item.getType() == Material.BUCKET && item.getAmount() == 1 && !item.hasItemMeta();
+    }
+
     private boolean hasOilId(String id) {
-        try {
-            return (boolean) this.hasIdMethod.invoke(this.compat, id);
-        } catch (ReflectiveOperationException error) {
-            return false;
-        }
+        return this.compat.hasId(id);
     }
 
     public synchronized void bind() {
@@ -305,13 +278,12 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
                 }
             }
             for (Map.Entry<String, Object[]> entry : prepared.entrySet()) {
-                AutoCloseable cache = (AutoCloseable) this.bindBlockStatesMethod.invoke(
-                        this.compat, entry.getKey(), buckets.get(entry.getKey()), entry.getValue());
+                AutoCloseable cache = this.compat.bindBlockStates(entry.getKey(), buckets.get(entry.getKey()), entry.getValue());
                 this.caches.add(cache);
             }
             if (this.physicsInstalled) {
                 List<Object> allStates = prepared.values().stream().flatMap(Arrays::stream).toList();
-                this.bindPathStatesMethod.invoke(this.compat, allStates);
+                this.compat.bindPathStates(allStates);
             }
             this.ready = true;
             setPhysicsEnabled(true);
@@ -329,10 +301,7 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         if (!this.physicsInstalled) {
             return;
         }
-        try {
-            this.enabledMethod.invoke(this.compat, value);
-        } catch (ReflectiveOperationException ignored) {
-        }
+        this.compat.enabled(value);
     }
 
     private void restore() {
@@ -388,12 +357,10 @@ public final class NativeOilWorld implements Listener, AutoCloseable {
         try {
             if (this.physicsInstalled) {
                 this.physicsInstalled = false;
-                this.closePhysicsMethod.invoke(this.compat);
+                this.compat.closePhysics();
             }
-        } catch (ReflectiveOperationException error) {
-            Throwable cause = error.getCause() != null ? error.getCause() : error;
-            failure = cause instanceof RuntimeException runtime
-                    ? runtime : new IllegalStateException("Cannot close native oil entity physics", cause);
+        } catch (RuntimeException error) {
+            failure = error;
         } finally {
             try {
                 restore();

@@ -1,26 +1,18 @@
 package ict.minesunshineone.grilling.item.compat;
 
 import ict.minesunshineone.grilling.item.HotFoodConsumption;
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
@@ -34,8 +26,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
  * and optional totalEatTimeTicks field.
  */
 public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHandle {
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final ConcurrentMap<UUID, Integer> clock;
     private final AtomicBoolean clockInstalled;
     private final Field handlerField;
@@ -100,7 +91,6 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Native food-use methods are unavailable", error);
         }
-        this.instrumentation = NativeHookInstaller.instrumentation();
         if (!this.clockInstalled.compareAndSet(false, true)) {
             throw new IllegalStateException("Eating clock is already installed");
         }
@@ -118,41 +108,21 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
                 ? (hasTotalEatTime ? StartAdvice2.class : StartAdvice2NoTotal.class)
                 : (hasTotalEatTime ? StartAdvice1.class : StartAdvice1NoTotal.class);
         int startArgs = twoArgStart ? 2 : 1;
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> transformed = ConcurrentHashMap.newKeySet();
         try {
-            this.transformer = new AgentBuilder.Default()
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamicType) {
-                            transformed.add(type.getName());
-                        }
-                    })
-                    .type(namedOneOf("net.minecraft.world.entity.LivingEntity", "net.minecraft.world.item.ItemStack"))
-                    .transform((builder, type, loader, module, domain) -> type.getName().endsWith("ItemStack")
+            this.hook = NativeHookInstaller.retransform(
+                    "Hot-food use",
+                    namedOneOf("net.minecraft.world.entity.LivingEntity", "net.minecraft.world.item.ItemStack"),
+                    2,
+                    (builder, type, loader, module, domain) -> type.getName().endsWith("ItemStack")
                             ? builder.visit(Advice.to(FinishAdvice.class).on(named("finishUsingItem").and(takesArguments(2))))
                             : builder.visit(Advice.to(startAdvice).on(named("startUsingItem").and(takesArguments(startArgs))))
                                     .visit(Advice.to(CompleteAdvice.class).on(named("completeUsingItem").and(takesArguments(0))))
                                     .visit(Advice.to(StopAdvice.class).on(named("stopUsingItem").and(takesArguments(0))))
                                     .visit(Advice.to(ReleaseAdvice.class).on(named("releaseUsingItem").and(takesArguments(0))))
-                                    .visit(Advice.to(ElapsedAdvice.class).on(named("getTicksUsingItem").and(takesArguments(0)))))
-                    .installOn(this.instrumentation);
+                                    .visit(Advice.to(ElapsedAdvice.class).on(named("getTicksUsingItem").and(takesArguments(0)))));
         } catch (RuntimeException | Error error) {
             clearBridge();
             throw error;
-        }
-        if (failure.get() != null || transformed.size() != 2) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            clearBridge();
-            throw new IllegalStateException("Hot-food use advice incomplete: " + transformed, failure.get());
         }
     }
 
@@ -192,14 +162,11 @@ public final class HotFoodUseBridgeCompat implements HotFoodConsumption.BridgeHa
             this.handlerField.set(null, null);
         } catch (IllegalAccessException ignored) {
         }
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Hot-food use reset rejected");
+        try {
+            this.hook.close();
+        } finally {
+            clearBridge();
         }
-        this.clock.clear();
-        this.activeUsers.clear();
-        setFlag(this.anyActiveField, false);
-        setFlag(this.hasVanillaProfilesField, false);
-        this.clockInstalled.set(false);
     }
 
     public static final class ElapsedAdvice {

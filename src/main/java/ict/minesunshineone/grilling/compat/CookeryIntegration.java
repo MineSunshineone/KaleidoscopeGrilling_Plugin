@@ -22,6 +22,7 @@ import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
 import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
@@ -177,7 +178,7 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             for (Chunk chunk : world.getLoadedChunks()) {
                 int x = chunk.getX();
                 int z = chunk.getZ();
-                Bukkit.getRegionScheduler().execute(this.plugin, world, x, z, () -> {
+                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
                     CEChunk stored = BukkitAdaptor.adapt(world).storageWorld().getChunkAtIfLoaded(x, z);
                     if (stored == null || !world.isChunkLoaded(x, z)) {
                         return;

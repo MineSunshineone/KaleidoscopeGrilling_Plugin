@@ -3,6 +3,7 @@ package ict.minesunshineone.grilling.worldgen;
 import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 
 import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
@@ -17,7 +18,6 @@ import org.bukkit.block.data.Ageable;
 import org.bukkit.event.*;
 import org.bukkit.event.world.*;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.plugin.IllegalPluginAccessException;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
@@ -43,7 +43,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
     private final Map<ChunkKey,Observed> observed=new ConcurrentHashMap<>();
     private final Map<ChunkKey,Job> jobs=new ConcurrentHashMap<>();
     private final Set<ChunkKey> reported=ConcurrentHashMap.newKeySet();
-    private final FortressWartRules.Budget budget=new FortressWartRules.Budget();
+    private final ThreadLocal<FortressWartRules.Budget> budget=ThreadLocal.withInitial(FortressWartRules.Budget::new);
     private volatile Rules rules;
     private Rules pending;
     private boolean failed;
@@ -53,7 +53,6 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         this.plugin=plugin;activation=plugin.activation();
         String boundsUnavailable=NativeFortressBounds.unavailableReason();
         if(boundsUnavailable!=null){plugin.getLogger().warning("Native fortress bounds unavailable ("+boundsUnavailable+"); using structure-event candidate fallback.");}
-        if(!CraftEngine.instance().packManager().registerConfigSectionParser(this))throw new IllegalStateException("Fortress replacement parser already registered");
         Bukkit.getPluginManager().registerEvents(this,plugin);
     }
     @Override public Key type(){return Key.of("kaleidoscope_grilling:fortress_wart_replacement");}
@@ -75,13 +74,12 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         if(failed){plugin.getLogger().warning("Fortress replacement reload failed; retaining previous rules.");return;}
         rules=pending;
         if(rules==null){for(Job job:jobs.values())job.stop();return;}
-        submit(()->Bukkit.getGlobalRegionScheduler().execute(plugin,()->{
+        SafeScheduler.runGlobal(plugin,()->{
             if(!active())return;
             for(World world:Bukkit.getWorlds())for(Chunk chunk:world.getLoadedChunks())queue(world,chunk.getX(),chunk.getZ());
-        }));
+        });
     }
     private boolean active(){return !closed&&plugin.isEnabled()&&plugin.activation()==activation;}
-    private void submit(Runnable enqueue){if(!active())return;try{enqueue.run();}catch(IllegalPluginAccessException disabled){if(active())throw disabled;}}
     @EventHandler(priority=EventPriority.HIGHEST)
     public void generated(AsyncStructureGenerateEvent event) {
         Rules current=rules;
@@ -114,7 +112,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         }
     }
     @EventHandler public void loaded(ChunkLoadEvent event){queue(event.getWorld(),event.getChunk().getX(),event.getChunk().getZ());}
-    private void queue(World world,int x,int z){submit(()->Bukkit.getRegionScheduler().run(plugin,world,x,z,task->bind(world,x,z,true)));}
+    private void queue(World world,int x,int z){if(active())SafeScheduler.runRegion(plugin,world,x,z,()->bind(world,x,z,true));}
     private static boolean owned(World world,int x,int z){return Bukkit.isOwnedByCurrentRegion(world,x,z)&&world.isChunkLoaded(x,z);}
     private void bind(World world,int x,int z,boolean start) {
         var key=new ChunkKey(world.getUID(),x,z);
@@ -139,8 +137,10 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
             var job=new Job(key,world,plan,cursor);
             if(jobs.putIfAbsent(key,job)!=null)return;
             if(!active()){jobs.remove(key,job);return;}
-            try{job.task=Bukkit.getRegionScheduler().runAtFixedRate(plugin,world,x,z,tick->job.tick(),1,1);}
-            catch(IllegalPluginAccessException disabled){jobs.remove(key,job);if(active())throw disabled;}
+            ScheduledTask scheduled=SafeScheduler.runRegionAtFixedRate(plugin,world,x,z,tick->job.tick(),1L,1L);
+            if(scheduled==null){jobs.remove(key,job);return;}
+            job.task=scheduled;
+            if(!active()){job.stop();}
         }catch(IOException|IllegalArgumentException invalid){if(reported.add(key))plugin.getLogger().log(java.util.logging.Level.WARNING,"Invalid fortress replacement data; retained chunk data at "+x+","+z,invalid);}
     }
     private static ImmutableBlockState[] states(Key id,List<Integer> ages) {
@@ -156,7 +156,7 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
             Rules currentRules=rules;
             if(!active()||currentRules==null||jobs.get(key)!=this||!owned(world,key.x,key.z)){stop();return;}
             if(CraftEngine.instance().isReloading()||CraftEngine.instance().isEnabling())return;
-            int count=budget.take(currentRules.budget,plan.size()-cursor,Bukkit::getCurrentTick);
+            int count=budget.get().take(currentRules.budget,plan.size()-cursor,()->(int)world.getGameTime());
             if(count==0&&cursor<plan.size())return;
             var data=world.getChunkAt(key.x,key.z).getPersistentDataContainer();
             int before=cursor;
@@ -165,8 +165,8 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
                 for(int checked=0;checked<count&&active()&&owned(world,key.x,key.z)&&!CraftEngine.instance().isReloading();checked++) {
                     var pos=plan.position(cursor);
                     if(!plan.selected(pos)){cursor++;continue;}
-                    var block=world.getBlockAt(pos.x(),pos.y(),pos.z());var current=block.getBlockData();
-                    if(current.getMaterial()==Material.NETHER_WART&&current instanceof Ageable age) {
+                    var block=world.getBlockAt(pos.x(),pos.y(),pos.z());
+                    if(block.getType()==Material.NETHER_WART&&block.getBlockData() instanceof Ageable age) {
                         // Source flag 2 updates clients without cascading neighbor physics; CE owns chunk persistence.
                         if(!CraftEngineBlocks.place(block.getLocation(),replacements[age.getAge()],2,false,false)) {
                             if(reported.add(key))plugin.getLogger().warning("CE refused fortress replacement; retaining pending chunk batch at "+key.x+","+key.z);
@@ -195,5 +195,5 @@ public final class FortressWartReplacement extends RetainingSectionParser implem
         UUID id=event.getWorld().getUID();observed.keySet().removeIf(key->key.world.equals(id));
         for(var entry:jobs.entrySet())if(entry.getKey().world.equals(id))entry.getValue().stop();reported.removeIf(key->key.world.equals(id));
     }
-    @Override public void close(){closed=true;for(Job job:jobs.values())job.stop();observed.clear();reported.clear();CraftEngine.instance().packManager().unregisterConfigSectionParser(type().asString());}
+    @Override public void close(){closed=true;for(Job job:jobs.values())job.stop();observed.clear();reported.clear();}
 }

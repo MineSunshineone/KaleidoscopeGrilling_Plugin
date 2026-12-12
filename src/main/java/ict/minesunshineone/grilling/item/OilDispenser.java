@@ -3,10 +3,10 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.block.behavior.NativeOilBlockBehavior;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
-import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Set;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.OwnedEntityCleanup;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -39,7 +39,12 @@ public final class OilDispenser implements Listener {
             "kaleidoscope_grilling:secret_chili_oil",
             "kaleidoscope_grilling:premium_chili_oil"
     );
-    private static volatile Method delegateMethod;
+    public interface Compat {
+        void delegate(Block block, Object tile, ItemStack replacement);
+    }
+
+    private static final String COMPAT_CLASS = "ict.minesunshineone.grilling.item.compat.OilDispenserCompat";
+    private static volatile Compat compat;
 
     private final KaleidoscopeGrillingPlugin plugin;
 
@@ -71,21 +76,24 @@ public final class OilDispenser implements Listener {
         return BlockGetterProxy.INSTANCE.getBlockEntity(level(block), pos(block));
     }
 
+    private static Compat compat() {
+        Compat instance = compat;
+        if (instance == null) {
+            try {
+                instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
+                compat = instance;
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot initialize OilDispenserCompat", error);
+            }
+        }
+        return instance;
+    }
+
     private static void delegate(Block block, Object tile, ItemStack replacement) {
         if (replacement.isEmpty()) {
             return;
         }
-        try {
-            Method method = delegateMethod;
-            if (method == null) {
-                method = Class.forName("ict.minesunshineone.grilling.item.compat.OilDispenserCompat")
-                        .getMethod("delegate", Block.class, Object.class, ItemStack.class);
-                delegateMethod = method;
-            }
-            method.invoke(null, block, tile, replacement);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot delegate dispenser behavior", error);
-        }
+        compat().delegate(block, tile, replacement);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -123,7 +131,7 @@ public final class OilDispenser implements Listener {
         }
         BlockData targetData = target.getBlockData();
         event.setCancelled(true);
-        Bukkit.getRegionScheduler().run(this.plugin, block.getLocation(), task -> {
+        SafeScheduler.runRegion(this.plugin, block.getLocation(), () -> {
             if (!event.isCancelled() || !valid(block, target, inventory, before, sourceTile, data) || !sameTarget(target, targetData, state)) {
                 return;
             }

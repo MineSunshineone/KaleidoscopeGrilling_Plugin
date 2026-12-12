@@ -5,6 +5,7 @@ import ict.minesunshineone.grilling.item.OilBucketReturn;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.OilPotState;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
@@ -20,7 +21,6 @@ import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +36,7 @@ public final class OilPotController extends BlockEntityController {
     private static Pending key(Location location) { return new Pending(location.getWorld().getUID(), location.getBlockX(), location.getBlockY(), location.getBlockZ()); }
     public static void placing(Location location, KaleidoscopeGrillingPlugin plugin) {
         Pending key = key(location); PLACING.add(key);
-        Bukkit.getRegionScheduler().runDelayed(plugin, location, task -> PLACING.remove(key), 1);
+        if (SafeScheduler.runRegionDelayed(plugin, location, () -> PLACING.remove(key), 1) == null) PLACING.remove(key);
     }
     public static void clearPlacements() { PLACING.clear(); }
     private final KaleidoscopeGrillingPlugin plugin;
@@ -156,7 +156,7 @@ public final class OilPotController extends BlockEntityController {
         pot = null;hud=null;
     }
     @Override public void saveCustomData(CompoundTag tag) {
-        if (pot != null) tag.putString(DATA, Base64.getEncoder().encodeToString(pot.serializeAsBytes()));
+        if (pot != null) tag.putString(DATA, Items.encodeBytes(pot));
         if(pendingDelivery)tag.putBoolean(DATA+"_pending",true);
     }
     @Override public void loadCustomData(CompoundTag tag) {
@@ -164,7 +164,7 @@ public final class OilPotController extends BlockEntityController {
         revision++;dirty=true;
         pendingDelivery=tag.getBoolean(DATA+"_pending",false);pendingToken=null;if(pendingDelivery)suppressDrops=true;
         if (tag.containsKey(DATA)) {
-            pot = ItemStack.deserializeBytes(Base64.getDecoder().decode(tag.getString(DATA)));
+            pot = Items.decodeBytes(tag.getString(DATA));
             if (pot.getAmount() != 1) throw new IllegalArgumentException("Invalid oil pot stack count");
             var state=OilPotData.read(pot);hud=new HudData(state.type(),state.points());
         }

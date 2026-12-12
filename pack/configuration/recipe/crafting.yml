@@ -63,19 +63,7 @@ recipes:
       - SSS
     ingredients:
       I: minecraft:iron_ingot
-      S:
-        - minecraft:acacia_slab
-        - minecraft:bamboo_slab
-        - minecraft:birch_slab
-        - minecraft:cherry_slab
-        - minecraft:crimson_slab
-        - minecraft:dark_oak_slab
-        - minecraft:jungle_slab
-        - minecraft:mangrove_slab
-        - minecraft:oak_slab
-        - minecraft:pale_oak_slab
-        - minecraft:spruce_slab
-        - minecraft:warped_slab
+      S: '#minecraft:wooden_slabs'
       R: kaleidoscopecookery:kitchenware_racks
     result:
       id: kaleidoscope_grilling:advanced_rack
@@ -99,19 +87,7 @@ recipes:
       - GGG
       - GGG
     ingredients:
-      B:
-        - minecraft:acacia_button
-        - minecraft:bamboo_button
-        - minecraft:birch_button
-        - minecraft:cherry_button
-        - minecraft:crimson_button
-        - minecraft:dark_oak_button
-        - minecraft:jungle_button
-        - minecraft:mangrove_button
-        - minecraft:oak_button
-        - minecraft:pale_oak_button
-        - minecraft:spruce_button
-        - minecraft:warped_button
+      B: '#minecraft:wooden_buttons'
       G: minecraft:glass
     result:
       id: kaleidoscope_grilling:empty_seasoning_bottle
@@ -158,29 +134,27 @@ recipes:
       - LHL
     ingredients:
       L:
-        - minecraft:acacia_log
-        - minecraft:birch_log
-        - minecraft:cherry_log
-        - minecraft:dark_oak_log
-        - minecraft:jungle_log
-        - minecraft:mangrove_log
-        - minecraft:oak_log
-        - minecraft:pale_oak_log
-        - minecraft:spruce_log
+        $$>=1.21.4:
+          - minecraft:acacia_log
+          - minecraft:birch_log
+          - minecraft:cherry_log
+          - minecraft:dark_oak_log
+          - minecraft:jungle_log
+          - minecraft:mangrove_log
+          - minecraft:oak_log
+          - minecraft:pale_oak_log
+          - minecraft:spruce_log
+        $$<1.21.4:
+          - minecraft:acacia_log
+          - minecraft:birch_log
+          - minecraft:cherry_log
+          - minecraft:dark_oak_log
+          - minecraft:jungle_log
+          - minecraft:mangrove_log
+          - minecraft:oak_log
+          - minecraft:spruce_log
       I: minecraft:iron_ingot
-      F:
-        - minecraft:acacia_fence
-        - minecraft:bamboo_fence
-        - minecraft:birch_fence
-        - minecraft:cherry_fence
-        - minecraft:crimson_fence
-        - minecraft:dark_oak_fence
-        - minecraft:jungle_fence
-        - minecraft:mangrove_fence
-        - minecraft:oak_fence
-        - minecraft:pale_oak_fence
-        - minecraft:spruce_fence
-        - minecraft:warped_fence
+      F: '#minecraft:wooden_fences'
       H: minecraft:hopper
     result:
       id: kaleidoscope_grilling:oil_press

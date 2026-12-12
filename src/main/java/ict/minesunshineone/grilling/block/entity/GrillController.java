@@ -38,6 +38,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class GrillController extends WorkstationController {
+    private static final int[] ALL_SLOTS = {0, 1, 2};
+    private static final int[] NO_SLOTS = {};
     private final GrillProcess process = new GrillProcess();
     private boolean legacyLit,restoreLegacy,refreshState=true;
     private boolean seasoned;
@@ -98,7 +100,7 @@ public final class GrillController extends WorkstationController {
         @Override public List<Item> contents(){return List.of(getItem(0),getItem(1),getItem(2));}
         @Override public void setMaxStackSize(int size){}
         @Override public WorldPosition position(){return blockEntity.world==null?null:new WorldPosition(blockEntity.world.world(),blockEntity.pos);}
-        @Override public int[] getSlotsForFace(Direction face){return containerReady()?new int[]{0,1,2}:new int[0];}
+        @Override public int[] getSlotsForFace(Direction face){return containerReady()?ALL_SLOTS:NO_SLOTS;}
         @Override public boolean canPlaceItem(int slot,Item item){return valid(slot);}
         @Override public boolean canTakeItem(Object into,int slot,Item item){return valid(slot);}
         @Override public boolean canPlaceItemThroughFace(int slot,Item item,Direction face){return valid(slot);}
@@ -219,7 +221,7 @@ public final class GrillController extends WorkstationController {
                 if(item.getType()!=Material.FLINT_AND_STEEL||item.isEmpty())yield GrillAutomationApi.Result.failure(INVALID_INPUT);if(lit())yield GrillAutomationApi.Result.success(0);
                 if(!simulate){var event=new BlockIgniteEvent(location().getBlock(),BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL,(org.bukkit.entity.Entity)actor);if(!event.callEvent()||!owned()||!sourceOwned()||!setLit(true))yield GrillAutomationApi.Result.failure(NOT_READY);
                     sound("minecraft:item.flintandsteel.use",1,.8f+java.util.concurrent.ThreadLocalRandom.current().nextFloat()*.4f);
-                    if(actor!=null)replaceStack(item,damageAutomationTool(item,actor,slot));else ict.minesunshineone.grilling.item.GrillingItemComponents.damageToolWithoutActor(item);
+                    if(consume){if(actor!=null)replaceStack(item,damageAutomationTool(item,actor,slot));else ict.minesunshineone.grilling.item.GrillingItemComponents.damageToolWithoutActor(item);}
                 }yield GrillAutomationApi.Result.success(1);
             }
             case EXTINGUISH->{if(!lit())yield GrillAutomationApi.Result.success(0);if(!simulate){if(!setLit(false))yield GrillAutomationApi.Result.failure(NOT_READY);sound("minecraft:block.fire.extinguish",.5f,2.6f+(java.util.concurrent.ThreadLocalRandom.current().nextFloat()-java.util.concurrent.ThreadLocalRandom.current().nextFloat())*.8f);}yield GrillAutomationApi.Result.success(1);}

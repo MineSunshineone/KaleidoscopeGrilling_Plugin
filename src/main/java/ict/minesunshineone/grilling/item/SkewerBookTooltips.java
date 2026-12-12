@@ -88,7 +88,7 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
     @Override public boolean applyNetworkItem(NetworkItemBuildContext context,NetworkItemData networkData){
         if(closed||shouldSkip(context.source())||!context.item().id().asString().equals(SkewerBookData.ID))return false;
         try{
-            var snapshot=view;var recorded=SkewerBookData.read(((ItemStack)context.item().platformItem()).asOne());if(recorded==null)return false;
+            var snapshot=view;var recorded=SkewerBookData.readFast(context.item());if(recorded==null)return false;
             String id=Items.id(recorded);var recipe=snapshot.recipes.get(id);List<Component> inputs,legacy;
             if(SkewerData.secret(recorded)){var raw=SkewerData.raw(recorded);if(raw.size()!=3)return false;inputs=raw.stream().map(item->icon(snapshot.icons,item)).toList();legacy=legacy(raw);}
             else{if(recipe==null)return false;inputs=recipe.inputs;legacy=recipe.legacy;}
@@ -129,7 +129,7 @@ public final class SkewerBookTooltips extends RetainingSectionParser implements 
                 return false;
             }
             try {
-                ItemStack recorded = SkewerBookData.read(stack);
+                ItemStack recorded = SkewerBookData.readFast(stack);
                 return recorded != null && this.plugin.skewerEating().animatedRecipe(recorded);
             } catch (RuntimeException | LinkageError invalid) {
                 if (this.reported.compareAndSet(false, true)) {

@@ -2,6 +2,7 @@ package ict.minesunshineone.grilling.block.behavior;
 
 import ict.minesunshineone.grilling.recipe.ApplianceShapes;
 import ict.minesunshineone.grilling.recipe.AdvancedRackRules;
+import net.kaleidoscope.lib.block.ShapeStateCache;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -66,12 +67,12 @@ public final class GrillingShapes implements Listener,AutoCloseable {
             var bound=bindings.get(owner);
             if(bound!=null) {
                 if(bound.installed!=shape)throw new IllegalStateException("Different grilling geometries share one native block owner");
-                bound.states.add(nativeState);BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.initCache(nativeState);continue;
+                bound.states.add(nativeState);ShapeStateCache.rebuildGeometry(nativeState);continue;
             }
             try {
                 bindings.put(owner,new Binding(owner,new ArrayList<>(List.of(nativeState)),owner.shapeDelegate().value(),shape,BlockBehaviourProxy.INSTANCE.hasCollision(owner),DYNAMIC.getBoolean(owner)));
                 owner.shapeDelegate().bindValue(shape);BlockBehaviourProxy.INSTANCE.setHasCollision(owner,!sapling);DYNAMIC.setBoolean(owner,leaves);
-                BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.initCache(nativeState);
+                ShapeStateCache.rebuildGeometry(nativeState);
             } catch(IllegalAccessException error) {throw new IllegalStateException("Pepper shape cache binding failed",error);}
         }
     }
@@ -80,7 +81,7 @@ public final class GrillingShapes implements Listener,AutoCloseable {
         for(var binding:bindings.values()) if(binding.owner.shapeDelegate().value()==binding.installed) {
             try {
                 binding.owner.shapeDelegate().bindValue(binding.previous);BlockBehaviourProxy.INSTANCE.setHasCollision(binding.owner,binding.collision);DYNAMIC.setBoolean(binding.owner,binding.dynamic);
-                for(Object state:binding.states)BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.initCache(state);
+                for(Object state:binding.states)ShapeStateCache.rebuildGeometry(state);
             } catch(IllegalAccessException error) {throw new IllegalStateException("Pepper shape cache restore failed",error);}
         }
         bindings.clear();

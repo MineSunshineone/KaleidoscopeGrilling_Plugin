@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.HotFoodRules;
+import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import org.bukkit.Bukkit;
@@ -133,11 +134,13 @@ public final class HotFoodConsumption implements Listener, AutoCloseable {
                             tracked = true;
                         }
                     }
+                    boolean seasoningActive = false;
                     if (!used || force) {
+                        seasoningActive = actor.hasActiveItem() && SeasoningUse.ID.equals(Items.id(actor.getActiveItem()));
                         this.plugin.seasoningUse().started(actor);
                     }
                     Object selected = !used || force ? this.plugin.skewerEating().started(actor, (int) values[3]) : null;
-                    if (tracked || selected != null || actor.hasActiveItem()) {
+                    if (tracked || seasoningActive || (selected instanceof Integer ticks && ticks > 0)) {
                         markActiveUser(actor.getUniqueId());
                     }
                     yield selected;

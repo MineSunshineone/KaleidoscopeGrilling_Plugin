@@ -21,8 +21,8 @@ categories:
       - kaleidoscope_grilling:advanced_rack
       - kaleidoscope_grilling:oil_press
       - kaleidoscope_grilling:big_vat
-      - kaleidoscope_grilling:oil_pot
-      - kaleidoscope_grilling:oil_pot_empty
+      - kaleidoscopecookery:oil_pot
+      - kaleidoscopecookery:oil_pot_empty
       - kaleidoscope_grilling:empty_seasoning_bottle
       - kaleidoscope_grilling:special_seasoning
       - kaleidoscope_grilling:skewer_recipe_book

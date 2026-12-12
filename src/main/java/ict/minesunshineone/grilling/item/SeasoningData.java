@@ -5,7 +5,9 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SeasoningRules;
 import ict.minesunshineone.grilling.recipe.SkewerVisualRules;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
+import net.momirealms.craftengine.core.item.component.DataComponentKeys;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
@@ -64,8 +66,14 @@ public final class SeasoningData {
     private static ItemStack changeType(ItemStack original,String id){
         ItemStack defaults=Items.create(id,1);if(defaults==null)return null;List<Component> custom=customLore(original);var next=ItemStackUtils.wrap(original.asOne()).customId(Key.of(id));var base=ItemStackUtils.wrap(defaults);
         next.removeComponent("minecraft:damage");next.removeComponent("minecraft:max_damage");
-        for(String component:List.of("minecraft:item_name","minecraft:item_model","minecraft:max_stack_size","minecraft:food","minecraft:consumable","minecraft:use_remainder","minecraft:max_damage","minecraft:damage")){
-            var value=base.getComponentAsJson(component);if(value==null)next.removeComponent(component);else next.setJsonComponent(component,value);
+        GrillingItemComponents.copyModel(base, next);
+        for (Key key : List.of(DataComponentKeys.ITEM_NAME, DataComponentKeys.MAX_STACK_SIZE, DataComponentKeys.FOOD,
+                DataComponentKeys.MAX_DAMAGE, DataComponentKeys.DAMAGE)) {
+            GrillingItemComponents.copyComponent(base, next, key);
+        }
+        if (VersionHelper.isOrAbove1_21_2) {
+            GrillingItemComponents.copyComponent(base, next, DataComponentKeys.CONSUMABLE);
+            GrillingItemComponents.copyComponent(base, next, DataComponentKeys.USE_REMAINDER);
         }
         ItemStack result=(ItemStack)next.platformItem();result.editMeta(meta->{meta.lore(custom.isEmpty()?null:custom);meta.getPersistentDataContainer().remove(LORE);});return result;
     }

@@ -4,6 +4,7 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.item.Items;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
+import net.momirealms.craftengine.core.item.Item;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -27,20 +28,57 @@ public final class SkewerBookData {
                 || id.startsWith("kaleidoscope_grilling:raw_") && SkewerEating.animated(stack) || plugin.skewers().raw(id);
     }
     public static ItemStack read(ItemStack book) {
-        if (!Items.id(book).equals(ID) || book.getAmount() != 1) throw new IllegalArgumentException("Expected one skewer book");
-        if (book.serializeAsBytes().length > 2_097_152) throw new IllegalArgumentException("Skewer book data is too large");
-        var container = GrillingItemComponents.getContainer(book);
+        if (!Items.id(book).equals(ID) || book.getAmount() != 1) {
+            throw new IllegalArgumentException("Expected one skewer book");
+        }
+        if (book.serializeAsBytes().length > 2_097_152) {
+            throw new IllegalArgumentException("Skewer book data is too large");
+        }
+        return readFast(book);
+    }
+
+    public static ItemStack readFast(ItemStack book) {
+        if (book == null || !Items.id(book).equals(ID) || book.getAmount() != 1) {
+            throw new IllegalArgumentException("Expected one skewer book");
+        }
+        return extractRecorded(GrillingItemComponents.getContainer(book), book);
+    }
+
+    public static ItemStack readFast(Item item) {
+        if (item == null || item.isEmpty() || !item.id().asString().equals(ID)) {
+            return null;
+        }
+        if (item.count() != 1) {
+            return null;
+        }
+        List<ItemStack> container = GrillingItemComponents.getContainer(item);
+        return extractRecorded(container, (ItemStack) item.platformItem());
+    }
+
+    private static ItemStack extractRecorded(List<ItemStack> container, ItemStack fallbackBook) {
         if (container != null) {
-            var contents = container.stream().filter(item -> !item.isEmpty()).toList();
-            if (contents.size() > 1 || !contents.isEmpty() && contents.getFirst().getAmount() != 1)
-                throw new IllegalArgumentException("Invalid recorded skewer");
-            if (!contents.isEmpty()) {
-                ItemStack recorded = contents.getFirst().asOne();
-                if (SkewerData.secret(recorded)) SkewerData.raw(recorded);
+            ItemStack single = null;
+            for (ItemStack entry : container) {
+                if (entry == null || entry.isEmpty()) {
+                    continue;
+                }
+                if (single != null || entry.getAmount() != 1) {
+                    throw new IllegalArgumentException("Invalid recorded skewer");
+                }
+                single = entry;
+            }
+            if (single != null) {
+                ItemStack recorded = single.asOne();
+                if (SkewerData.secret(recorded)) {
+                    SkewerData.raw(recorded);
+                }
                 return recorded;
             }
         }
-        String result = book.getPersistentDataContainer().getOrDefault(RESULT, PersistentDataType.STRING, "");
+        if (fallbackBook == null || fallbackBook.isEmpty()) {
+            return null;
+        }
+        String result = fallbackBook.getPersistentDataContainer().getOrDefault(RESULT, PersistentDataType.STRING, "");
         return result.isEmpty() ? null : Items.create(result, 1);
     }
     public static void record(ItemStack book, ItemStack skewer, KaleidoscopeGrillingPlugin plugin) {

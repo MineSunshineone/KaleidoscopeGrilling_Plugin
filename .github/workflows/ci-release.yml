@@ -57,7 +57,7 @@ jobs:
           elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER=$(grep -E "orElse\('[0-9]+\.[0-9]+\.[0-9]+'\)" build.gradle | head -n1 | sed -E "s/.*orElse\('([^']+)'\).*/\1/")
+            VER=$(grep -E "orElse\('[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?'\)" build.gradle | head -n1 | sed -E "s/.*orElse\('([^']+)'\).*/\1/")
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           if [[ "${{ github.ref_type }}" == "tag" || ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.create_release }}" == "true" ) ]]; then

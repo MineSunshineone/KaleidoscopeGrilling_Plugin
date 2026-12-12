@@ -46,8 +46,8 @@ public final class SkewerPlateData {
         GrillingItemComponents.setContainer(result, values);
         int selected = highest(values); var food = selected < 0 ? null : SkewerDataFood.food(values.get(selected));
         var item = ItemStackUtils.wrap(result);
-        item.setJavaComponent("minecraft:food", Map.of("nutrition", food == null ? 1 : food.nutrition(), "saturation", food == null ? 0 : food.saturation(),
-                "can_always_eat", plugin.getConfig().getBoolean("skewers.allow-full-hunger", true)));
+        GrillingItemComponents.setNutrition(item, food == null ? 1 : food.nutrition(), food == null ? 0 : food.saturation(),
+                plugin.getConfig().getBoolean("skewers.allow-full-hunger", true));
         result = (ItemStack) item.platformItem();
         var previous=GrillingItemComponents.getCustomModelData(result);var data=plugin.skewerVisuals().plateData(values,generation);
         GrillingItemComponents.setCustomModelData(result,

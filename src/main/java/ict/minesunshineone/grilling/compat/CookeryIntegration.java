@@ -1,15 +1,16 @@
 package ict.minesunshineone.grilling.compat;
 
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
+import ict.minesunshineone.grilling.item.GrillingListener;
 import ict.minesunshineone.grilling.item.OilPotData;
 import ict.minesunshineone.grilling.item.SeasoningData;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
+import ict.minesunshineone.grilling.recipe.CookerySeasoningState;
+import ict.minesunshineone.grilling.recipe.OilPotState;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.event.PotExtractDishEvent;
@@ -17,18 +18,20 @@ import net.kaleidoscope.cookery.api.event.StockpotExtractDishEvent;
 import net.kaleidoscope.cookery.block.behavior.TableBehavior;
 import net.kaleidoscope.cookery.block.entity.ChoppingBoardController;
 import net.kaleidoscope.cookery.block.entity.PotController;
+import net.kaleidoscope.cookery.block.entity.PotStage;
 import net.kaleidoscope.cookery.block.entity.StockpotController;
 import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
 import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
+import net.kaleidoscope.cookery.util.HeatSourceUtils;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.kaleidoscope.lib.item.Items;
-import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.PreparedPlayerOutput;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockInteractEvent;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
+import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
@@ -41,11 +44,10 @@ import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.Vec3d;
-import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
+import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.SoundCategory;
@@ -53,51 +55,38 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 public final class CookeryIntegration implements Listener, AutoCloseable {
+    private static final String DATA_KEY = "kaleidoscope_grilling:cookery";
     private static final Key WOOD_SOUND = Key.of("minecraft:block.wood.place");
     private static final Key WATER_SOUND = Key.of("minecraft:item.bucket.empty");
 
     private record PendingOil(PotController pot, String type) { }
 
+    private static final class CompanionData {
+        final CookerySeasoningState state = new CookerySeasoningState();
+        boolean hadDish;
+    }
+
     private final KaleidoscopeGrillingPlugin plugin;
-    private final Field potResult;
-    private final Field stockpotResult;
     private final CookeryRecipeRecords records;
     private final CookeryIngredientTransfers ingredients;
     private final KitchenChoppingOverrides choppingOverrides = new KitchenChoppingOverrides();
     private final ThreadLocal<Deque<PendingOil>> pendingOils = ThreadLocal.withInitial(ArrayDeque::new);
-    private AutoCloseable companionHook;
     private boolean extensionsRegistered;
 
     public CookeryIntegration(KaleidoscopeGrillingPlugin plugin) {
         this.plugin = plugin;
         this.ingredients = new CookeryIngredientTransfers(plugin);
         this.records = new CookeryRecipeRecords(plugin, this.ingredients);
-        try {
-            this.potResult = PotController.class.getDeclaredField("result");
-            this.stockpotResult = StockpotController.class.getDeclaredField("result");
-            this.potResult.setAccessible(true);
-            this.stockpotResult.setAccessible(true);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Kitchen result API has changed", error);
-        }
     }
 
-    public void installHooks() {
-        if (this.companionHook == null) {
-            try {
-                Class<?> hookClass = Class.forName("ict.minesunshineone.grilling.compat.CookeryCompanionHook");
-                Constructor<?> ctor = hookClass.getConstructor(BiFunction.class);
-                BiFunction<Object, Object, Object> wrapFn = this::wrap;
-                this.companionHook = (AutoCloseable) ctor.newInstance(wrapFn);
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Cannot install CookeryCompanionHook", error);
-            }
-        }
+    private boolean enabled() {
+        return this.plugin.isEnabled() && this.plugin.getConfig().getBoolean("hot-food.cookery-integration", true);
     }
 
     private Key choppingSound(net.momirealms.craftengine.core.world.World world, Vec3d center, Key defaultSound) {
@@ -157,6 +146,31 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         return state != null && state.behavior().getFirst(TableBehavior.class) != null;
     }
 
+    public CookeryHudData hudData(BlockEntity blockEntity) {
+        if (!this.plugin.isEnabled() || blockEntity == null || blockEntity.world == null || !blockEntity.isValid()) {
+            return null;
+        }
+        PotController pot = blockEntity.controller.get(PotController.class, 0);
+        if (pot == null) {
+            return null;
+        }
+        World world = (World) blockEntity.world.world().platformWorld();
+        BlockPos pos = blockEntity.pos;
+        if (!Bukkit.isOwnedByCurrentRegion(world, pos.x() >> 4, pos.z() >> 4)) {
+            return null;
+        }
+        boolean heat = pos.y() > world.getMinHeight()
+                && HeatSourceUtils.isHeatSource(blockEntity.world.world().minecraftWorld(),
+                LocationUtils.toBlockPos(new BlockPos(pos.x(), pos.y() - 1, pos.z())));
+        List<Component> names = pot.ingredients().stream()
+                .filter(item -> !item.isEmpty())
+                .map(item -> GrillingItemComponents.effectiveName((ItemStack) item.platformItem()))
+                .toList();
+        CompanionData data = dataOf(pot);
+        return new CookeryHudData(pot.stage().ordinal(), heat, pot.hasOil(), data.state.oil(), names,
+                !data.state.seasoning().isEmpty(), enabled());
+    }
+
     public void activate() {
         registerExtensions();
         var manager = CraftEngine.instance().packManager();
@@ -174,28 +188,6 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             throw new IllegalStateException("Kitchen chopping parser ordering could not be registered");
         }
         this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
-        for (World world : Bukkit.getWorlds()) {
-            for (Chunk chunk : world.getLoadedChunks()) {
-                int x = chunk.getX();
-                int z = chunk.getZ();
-                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
-                    CEChunk stored = BukkitAdaptor.adapt(world).storageWorld().getChunkAtIfLoaded(x, z);
-                    if (stored == null || !world.isChunkLoaded(x, z)) {
-                        return;
-                    }
-                    for (BlockEntity entity : stored.blockEntities()) {
-                        BlockEntityController wrapped = (BlockEntityController) wrap(entity, entity.controller);
-                        if (wrapped == entity.controller) {
-                            continue;
-                        }
-                        entity.controller = wrapped;
-                        ((CookeryCompanionController) wrapped).initializeView();
-                        stored.replaceOrCreateTickingBlockEntity(entity);
-                        stored.setUnsaved(true);
-                    }
-                });
-            }
-        }
     }
 
     private void registerExtensions() {
@@ -206,6 +198,35 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         CookeryExtensionRegistry registry = CookeryExtensionRegistry.instance();
         registry.registerIngredientAlias(this.plugin, CookeryVinegar.CONTENTS, CookeryVinegar.FULL);
         registry.registerPotExtension(this.plugin, new CookeryExtensionRegistry.PotExtension() {
+            @Override
+            public void onLoad(PotController controller) {
+                CompanionData data = dataOf(controller);
+                data.hadDish = !controller.result().isEmpty();
+            }
+
+            @Override
+            public void onRemove(PotController controller) {
+                CookeryIngredientTransfers.removing(controller);
+            }
+
+            @Override
+            public void onTick(PotController controller) {
+                tickPot(controller);
+            }
+
+            @Override
+            public void loadCustomData(PotController controller, CompoundTag tag) {
+                CompanionData data = dataOf(controller);
+                data.state.resetPot();
+                loadFromTag(data, tag.getCompound(DATA_KEY));
+                data.hadDish = !controller.result().isEmpty();
+            }
+
+            @Override
+            public void saveCustomData(PotController controller, CompoundTag tag) {
+                tag.put(DATA_KEY, writeToTag(dataOf(controller)));
+            }
+
             @Override
             public InteractionResult beforeRecipe(UseOnContext context, PotController controller,
                                                   net.momirealms.craftengine.core.entity.player.Player player,
@@ -251,7 +272,16 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
 
             @Override
             public void afterReset(PotController controller) {
-                reset(controller);
+                CompanionData data = dataOf(controller);
+                data.state.resetPot();
+                data.hadDish = !controller.result().isEmpty();
+                syncPreserved(controller, data);
+                controller.markDirty();
+            }
+
+            @Override
+            public Item transformCookedResult(PotController controller, Item result, PotStage stage) {
+                return transformPotCooked(controller, result, stage);
             }
 
             @Override
@@ -260,6 +290,30 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             }
         });
         registry.registerStockpotExtension(this.plugin, new CookeryExtensionRegistry.StockpotExtension() {
+            @Override
+            public void onLoad(StockpotController controller) {
+                CompanionData data = dataOf(controller);
+                data.hadDish = !controller.result().isEmpty();
+            }
+
+            @Override
+            public void onRemove(StockpotController controller) {
+                CookeryIngredientTransfers.removing(controller);
+            }
+
+            @Override
+            public void loadCustomData(StockpotController controller, CompoundTag tag) {
+                CompanionData data = dataOf(controller);
+                data.state.resetPot();
+                loadFromTag(data, tag.getCompound(DATA_KEY));
+                data.hadDish = !controller.result().isEmpty();
+            }
+
+            @Override
+            public void saveCustomData(StockpotController controller, CompoundTag tag) {
+                tag.put(DATA_KEY, writeToTag(dataOf(controller)));
+            }
+
             @Override
             public InteractionResult beforeRecipe(StockpotController controller,
                                                   net.momirealms.craftengine.core.entity.player.Player player,
@@ -277,6 +331,11 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             @Override
             public boolean guardIngredientTransfer(StockpotController controller, CookeryExtensionRegistry.TransferKind kind) {
                 return CookeryIngredientTransfers.guarded(controller, kind);
+            }
+
+            @Override
+            public Item transformCookedResult(StockpotController controller, Item result) {
+                return transformStockpotCooked(controller, result);
             }
 
             @Override
@@ -302,6 +361,139 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         });
     }
 
+    private CompanionData dataOf(PotController pot) {
+        return pot.computeExtensionDataIfAbsent(DATA_KEY, key -> {
+            CompanionData data = new CompanionData();
+            loadFromTag(data, pot.getPreservedExtensionTag(DATA_KEY));
+            data.hadDish = !pot.result().isEmpty();
+            return data;
+        });
+    }
+
+    private CompanionData dataOf(StockpotController stockpot) {
+        return stockpot.computeExtensionDataIfAbsent(DATA_KEY, key -> {
+            CompanionData data = new CompanionData();
+            loadFromTag(data, stockpot.getPreservedExtensionTag(DATA_KEY));
+            data.hadDish = !stockpot.result().isEmpty();
+            return data;
+        });
+    }
+
+    private CompanionData dataOf(BlockEntityController controller) {
+        if (controller instanceof PotController pot) {
+            return dataOf(pot);
+        }
+        if (controller instanceof StockpotController stockpot) {
+            return dataOf(stockpot);
+        }
+        return null;
+    }
+
+    private static void loadFromTag(CompanionData data, CompoundTag tag) {
+        if (tag == null) {
+            return;
+        }
+        if (tag.getInt("version", 1) != 1) {
+            throw new IllegalArgumentException("Unsupported cookery companion data version");
+        }
+        String oil = tag.getString("oil", "");
+        if (!oil.isEmpty()) {
+            data.state.oil(oil);
+        }
+        String values = tag.getString("seasoning", "");
+        data.state.seasoning(values.isEmpty() ? List.of() : List.of(values.split("\n", -1)));
+    }
+
+    private static CompoundTag writeToTag(CompanionData data) {
+        CompoundTag tag = new CompoundTag();
+        writeIntoTag(tag, data);
+        return tag;
+    }
+
+    private static void writeIntoTag(CompoundTag tag, CompanionData data) {
+        tag.putInt("version", 1);
+        tag.putString("oil", data.state.oil());
+        tag.putString("seasoning", String.join("\n", data.state.seasoning()));
+    }
+
+    private static void syncPreserved(PotController pot, CompanionData data) {
+        CompoundTag preserved = pot.getPreservedExtensionTag(DATA_KEY);
+        if (preserved != null) {
+            writeIntoTag(preserved, data);
+        }
+    }
+
+    private static void syncPreserved(StockpotController stockpot, CompanionData data) {
+        CompoundTag preserved = stockpot.getPreservedExtensionTag(DATA_KEY);
+        if (preserved != null) {
+            writeIntoTag(preserved, data);
+        }
+    }
+
+    private static void syncPreserved(BlockEntityController controller, CompanionData data) {
+        if (controller instanceof PotController pot) {
+            syncPreserved(pot, data);
+        } else if (controller instanceof StockpotController stockpot) {
+            syncPreserved(stockpot, data);
+        }
+    }
+
+    private static void markDirty(BlockEntityController controller) {
+        if (controller instanceof PotController pot) {
+            pot.markDirty();
+        } else if (controller instanceof StockpotController stockpot) {
+            stockpot.markDirty();
+        }
+    }
+
+    private void tickPot(PotController pot) {
+        CompanionData data = pot.getExtensionData(DATA_KEY, CompanionData.class);
+        boolean hasResult = !pot.result().isEmpty();
+        if (data == null) {
+            if (hasResult) {
+                dataOf(pot).hadDish = true;
+            }
+            return;
+        }
+        if (data.hadDish && !hasResult) {
+            data.state.resetPot();
+            data.hadDish = false;
+            syncPreserved(pot, data);
+            pot.markDirty();
+            return;
+        }
+        data.hadDish = hasResult;
+    }
+
+    private Item transformPotCooked(PotController pot, Item result, PotStage stage) {
+        CompanionData data = dataOf(pot);
+        boolean hadDishBefore = data.hadDish;
+        data.hadDish = result != null && !result.isEmpty();
+        if (!enabled() || result == null || result.isEmpty()) {
+            return result;
+        }
+        if (stage == PotStage.BURNT && hadDishBefore) {
+            return result;
+        }
+        boolean heat = !data.state.oil().isEmpty();
+        if (!heat && data.state.seasoning().isEmpty()) {
+            return result;
+        }
+        return ItemStackUtils.wrap(decorate(pot, data.state, (ItemStack) result.platformItem(), heat));
+    }
+
+    private Item transformStockpotCooked(StockpotController stockpot, Item result) {
+        CompanionData data = dataOf(stockpot);
+        data.hadDish = result != null && !result.isEmpty();
+        if (!enabled() || result == null || result.isEmpty()) {
+            return result;
+        }
+        if (data.state.seasoning().isEmpty()) {
+            return result;
+        }
+        return ItemStackUtils.wrap(decorate(stockpot, data.state, (ItemStack) result.platformItem(), true));
+    }
+
     private void recordPendingOil(PotController pot, Item oilItem) {
         if (pot == null || pot.hasOil() || oilItem == null) {
             this.pendingOils.get().push(new PendingOil(pot, null));
@@ -321,70 +513,92 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
         if (entry == null || entry.pot != pot || entry.type == null || !pot.hasOil()) {
             return;
         }
-        BlockEntityController owner = pot.blockEntity().controller;
-        if (owner == null) {
-            return;
-        }
-        CookeryCompanionController companion = owner.get(CookeryCompanionController.class, 0);
-        if (companion != null) {
-            companion.oil(entry.type);
-        }
+        CompanionData data = dataOf(pot);
+        data.state.oil(entry.type);
+        syncPreserved(pot, data);
+        pot.markDirty();
     }
 
-    public Object wrap(Object entity, Object original) {
-        BlockEntityController controller = (BlockEntityController) original;
-        if (controller.get(CookeryCompanionController.class, 0) != null) {
-            return controller;
+    private ItemStack decorate(BlockEntityController kitchen, CookerySeasoningState state, ItemStack source, boolean heat) {
+        ItemStack dish = source.clone();
+        if (!enabled() || dish.isEmpty()) {
+            return dish;
         }
-        BlockEntityController kitchen = controller.get(PotController.class, 0);
-        if (kitchen == null) {
-            kitchen = controller.get(StockpotController.class, 0);
+        if (heat) {
+            int ticks = kitchen instanceof StockpotController
+                    ? 1200
+                    : this.plugin.oils().heatTicks(
+                            state.oil().isEmpty() || state.oil().equals("default")
+                                    ? OilPotState.Type.FAT
+                                    : OilPotState.Type.of(state.oil()));
+            GrillingListener.setHeat(dish, ((World) kitchen.blockEntity().world.world().platformWorld()).getGameTime() + ticks);
         }
-        Field field = kitchen instanceof PotController
-                ? this.potResult
-                : (kitchen instanceof StockpotController ? this.stockpotResult : null);
-        if (field == null) {
-            return controller;
+        if (!state.seasoning().isEmpty()) {
+            SeasoningData.ingredients(dish, state.seasoning());
         }
-        return new CookeryCompanionController((BlockEntity) entity, controller, kitchen, field, this.plugin);
+        return dish;
     }
 
-    private void reset(BlockEntityController value) {
-        BlockEntityController owner = value.blockEntity().controller;
-        if (owner == null) {
-            return;
+    private ItemStack serve(BlockEntityController kitchen, ItemStack source) {
+        CompanionData data = dataOf(kitchen);
+        if (data == null) {
+            return source;
         }
-        CookeryCompanionController controller = owner.get(CookeryCompanionController.class, 0);
-        if (controller != null) {
-            controller.resetPot();
-        }
+        return decorate(kitchen, data.state, source, true);
     }
 
     private Item serveItem(BlockEntityController target, Item item) {
         if (item == null || item.isEmpty()) {
             return item;
         }
-        BlockEntityController owner = target.blockEntity().controller;
-        if (owner == null) {
-            return item;
-        }
-        CookeryCompanionController controller = owner.get(CookeryCompanionController.class, 0);
-        return controller == null ? item : ItemStackUtils.wrap(controller.serve((ItemStack) item.platformItem()));
+        return ItemStackUtils.wrap(serve(target, (ItemStack) item.platformItem()));
     }
 
-    private CookeryCompanionController controller(Location location) {
+    private BlockEntityController kitchenController(Location location) {
         if (!Bukkit.isOwnedByCurrentRegion(location)) {
             return null;
         }
         BlockEntity entity = BukkitAdaptor.adapt(location.getWorld()).storageWorld()
                 .getBlockEntityAtIfLoaded(new BlockPos(location.getBlockX(), location.getBlockY(), location.getBlockZ()));
-        return entity == null ? null : entity.controller.get(CookeryCompanionController.class, 0);
+        if (entity == null || !entity.isValid()) {
+            return null;
+        }
+        BlockEntityController pot = entity.controller.get(PotController.class, 0);
+        return pot != null ? pot : entity.controller.get(StockpotController.class, 0);
+    }
+
+    private BooleanSupplier prepareSeason(BlockEntityController kitchen, List<String> values) {
+        List<String> ingredientsList = List.copyOf(values);
+        CompoundTag before = new CompoundTag();
+        kitchen.saveCustomData(before);
+        return () -> {
+            CompoundTag current = new CompoundTag();
+            kitchen.saveCustomData(current);
+            if (!before.equals(current)) {
+                return false;
+            }
+            CompanionData data = dataOf(kitchen);
+            if (data == null) {
+                return false;
+            }
+            List<String> previous = data.state.seasoning();
+            data.state.seasoning(ingredientsList);
+            try {
+                syncPreserved(kitchen, data);
+                markDirty(kitchen);
+            } catch (RuntimeException failure) {
+                data.state.seasoning(previous);
+                syncPreserved(kitchen, data);
+                throw failure;
+            }
+            return true;
+        };
     }
 
     private boolean isSeasonContextLive(
             Player player,
             Location location,
-            CookeryCompanionController controller,
+            BlockEntityController controller,
             BlockEntity entity,
             ImmutableBlockState state,
             GameMode mode,
@@ -402,7 +616,7 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             return false;
         }
         return player.getWorld() == location.getWorld()
-                && controller(location) == controller
+                && kitchenController(location) == controller
                 && entity.isValid()
                 && entity.blockState == state;
     }
@@ -421,7 +635,7 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             return;
         }
         Location location = event.location();
-        CookeryCompanionController controller = controller(location);
+        BlockEntityController controller = kitchenController(location);
         if (controller == null) {
             return;
         }
@@ -447,7 +661,7 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
             if (list.isEmpty()) {
                 return;
             }
-            BooleanSupplier prepared = controller.prepareSeason(list);
+            BooleanSupplier prepared = prepareSeason(controller, list);
             if (!BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, location) || !live.getAsBoolean()) {
                 return;
             }
@@ -474,45 +688,37 @@ public final class CookeryIntegration implements Listener, AutoCloseable {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void pot(PotExtractDishEvent event) {
-        CookeryCompanionController controller = controller(event.location());
-        if (controller == null) {
+        BlockEntityController controller = kitchenController(event.location());
+        if (!(controller instanceof PotController)) {
             return;
         }
         if (event.dish() == null || event.dish().isEmpty()) {
             event.setCancelled(true);
             return;
         }
-        event.setDish(controller.serve(event.dish()));
+        event.setDish(serve(controller, event.dish()));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void stockpot(StockpotExtractDishEvent event) {
-        CookeryCompanionController controller = controller(event.location());
-        if (controller == null) {
+        BlockEntityController controller = kitchenController(event.location());
+        if (!(controller instanceof StockpotController)) {
             return;
         }
         if (event.dish() == null || event.dish().isEmpty()) {
             event.setCancelled(true);
             return;
         }
-        event.setDish(controller.serve(event.dish()));
+        event.setDish(serve(controller, event.dish()));
     }
 
     @Override
     public void close() {
         this.pendingOils.remove();
+        HandlerList.unregisterAll(this);
         if (this.extensionsRegistered) {
             this.extensionsRegistered = false;
             CookeryExtensionRegistry.instance().unregisterAll(this.plugin);
-        }
-        if (this.companionHook != null) {
-            AutoCloseable hook = this.companionHook;
-            this.companionHook = null;
-            try {
-                hook.close();
-            } catch (Exception error) {
-                throw new IllegalStateException("Cannot close CookeryCompanionHook", error);
-            }
         }
     }
 }

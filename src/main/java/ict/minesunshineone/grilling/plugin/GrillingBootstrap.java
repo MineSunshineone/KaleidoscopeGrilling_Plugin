@@ -19,14 +19,19 @@ public final class GrillingBootstrap implements PluginBootstrap {
 
     @Override
     public void bootstrap(BootstrapContext context) {
-        boolean discoveryAvailable = false;
-        try {
-            Class<?> compat = Class.forName("ict.minesunshineone.grilling.plugin.compat.GrillingBootstrapCompat");
-            Method register = compat.getMethod("registerPepperTypesBeforeDiscovery", BootstrapContext.class);
-            register.invoke(null, context);
-            discoveryAvailable = true;
-        } catch (ReflectiveOperationException | LinkageError legacyPaper) {
-            context.getLogger().info("DATAPACK_DISCOVERY pre-hook skipped on this Paper build; pepper codecs will register during plugin load.");
+        boolean discoveryAvailable = SourceDataBootstrap.supportsDiscovery();
+        if (discoveryAvailable) {
+            try {
+                Class<?> compat = Class.forName("ict.minesunshineone.grilling.plugin.compat.GrillingBootstrapCompat");
+                Method register = compat.getMethod("registerPepperTypesBeforeDiscovery", BootstrapContext.class);
+                register.invoke(null, context);
+            } catch (java.lang.reflect.InvocationTargetException failure) {
+                throw new IllegalStateException("Cannot register pepper codecs before discovery", failure.getCause());
+            } catch (ReflectiveOperationException | LinkageError failure) {
+                throw new IllegalStateException("Incompatible pepper discovery adapter", failure);
+            }
+        } else {
+            context.getLogger().warn("Native pepper world generation is unavailable without DATAPACK_DISCOVERY.");
         }
         SourceDataBootstrap.register(context, DATAPACK_RESOURCE, "grilling");
         if (!discoveryAvailable) {
@@ -63,6 +68,6 @@ public final class GrillingBootstrap implements PluginBootstrap {
                 out.closeEntry();
             }
         }
-        Files.write(zipPath, buffer.toByteArray());
+        net.kaleidoscope.lib.util.AtomicFiles.writeAtomic(zipPath, buffer.toByteArray());
     }
 }

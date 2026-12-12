@@ -5,6 +5,7 @@ import ict.minesunshineone.grilling.recipe.OilPotState;
 import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -37,14 +38,15 @@ public final class OilPotData {
         var item = ItemStackUtils.wrap(original.asOne()).customId(Key.of(id));
         var base = ItemStackUtils.wrap(defaults);
         var name = base.getComponentAsJson("minecraft:item_name"); if (name != null) item.setJsonComponent("minecraft:item_name", name);
-        var model = base.getComponentAsJson("minecraft:item_model");
+        var modelSource = base;
         if (state.type() != OilPotState.Type.FAT) {
             var profile = plugin.oils().get(state.type());
             var helper = profile == null ? null : Items.create(profile.heldModel(), 1);
             if (helper == null) return null;
-            model = ItemStackUtils.wrap(helper).getComponentAsJson("minecraft:item_model");
+            // Liquid helpers are paper, not brick. Their integer model IDs cannot be used on a legacy pot.
+            if (VersionHelper.isOrAbove1_21_2) modelSource = ItemStackUtils.wrap(helper);
         }
-        if (model != null) item.setJsonComponent("minecraft:item_model", model);
+        GrillingItemComponents.copyModel(modelSource, item);
         if (state.points() == 0) { item.removeComponent("minecraft:max_damage"); item.removeComponent("minecraft:damage"); }
         else { item.setJavaComponent("minecraft:max_damage", 256); item.setJavaComponent("minecraft:damage", 256 - state.points()); }
         ItemStack result = (ItemStack) item.platformItem();

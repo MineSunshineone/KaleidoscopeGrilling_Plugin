@@ -41,5 +41,6 @@ public final class OilProfiles extends RetainingSectionParser {
     }
     public Profile bucket(String item) { return profiles.values().stream().filter(profile -> profile.bucket.equals(item)).findFirst().orElse(null); }
     public Profile get(OilPotState.Type type) { return profiles.get(type); }
+    public Collection<Profile> all() { return profiles.values(); }
     public int heatTicks(OilPotState.Type type) { if (type == OilPotState.Type.FAT) return 1200; var value = profiles.get(type); if (value == null) throw new IllegalStateException("Oil profile not loaded: " + type); return value.heatTicks; }
 }

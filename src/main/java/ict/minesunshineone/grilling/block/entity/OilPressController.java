@@ -157,14 +157,16 @@ public final class OilPressController extends WorkstationController {
     }
     private void failure(String key) { failure(Component.translatable(key)); }
     private void failure(Component message) {
-        long now = world().getGameTime(); if (lastFailure != Long.MIN_VALUE && now - lastFailure < 40) return;
-        lastFailure = now; var world = world(); var pos = blockEntity.pos;
-        for (Player player : Bukkit.getOnlinePlayers()) SafeScheduler.runEntity(plugin, player, () -> {
-            var location = player.getLocation();
-            if (location.getWorld().equals(world) && location.getX() >= pos.x() - 6 && location.getX() <= pos.x() + 7
-                    && location.getY() >= pos.y() - 6 && location.getY() <= pos.y() + 7 && location.getZ() >= pos.z() - 6 && location.getZ() <= pos.z() + 7)
+        long now = world().getGameTime();
+        if (lastFailure != Long.MIN_VALUE && now - lastFailure < 40) {
+            return;
+        }
+        lastFailure = now;
+        for (Player player : location().add(0.5, 0.5, 0.5).getNearbyPlayers(6)) {
+            if (Bukkit.isOwnedByCurrentRegion(player)) {
                 player.sendActionBar(message);
-        });
+            }
+        }
     }
     @Override protected void processChanged() { dirty = true;hudProbeTick=Long.MIN_VALUE; }
     private void sync() {

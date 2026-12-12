@@ -5,6 +5,7 @@ import ict.minesunshineone.grilling.crop.PepperNative;
 import ict.minesunshineone.grilling.crop.PlantNeighborhoods;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
+import net.kaleidoscope.lib.compat.BlockGrowCompat;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.block.behavior.CropBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -16,7 +17,6 @@ import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.world.context.*;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.block.CraftBlockProxy;
-import net.momirealms.craftengine.proxy.bukkit.craftbukkit.event.CraftEventFactoryProxy;
 import net.momirealms.craftengine.proxy.minecraft.core.BlockPosProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.*;
@@ -117,7 +117,7 @@ public final class GrillingCropBehavior extends BukkitBlockBehavior implements R
     }
 
     private void grow(Object level,Object pos,ImmutableBlockState before,Object random,int[] soil,boolean[] crops){
-        if(PepperNative.nextInt(random,CropRules.growthBound(soil,crops))==0)CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(level,pos,
+        if(PepperNative.nextInt(random,CropRules.growthBound(soil,crops))==0)BlockGrowCompat.handleBlockGrowEvent(level,pos,
             blockDefinition.defaultState().with(age,before.get(age)+1).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS);
         preserveVariant(level,pos,before);
     }

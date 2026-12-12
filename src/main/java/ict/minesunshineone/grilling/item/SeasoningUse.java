@@ -3,12 +3,14 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.block.entity.render.GrillSoundPackets;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SeasoningShakeModels;
+import net.kaleidoscope.lib.compat.EntityPositionPackets;
 import net.kaleidoscope.lib.item.Items;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.*;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.*;
 import net.momirealms.craftengine.proxy.minecraft.sounds.SoundSourceProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.*;
@@ -42,7 +44,8 @@ public final class SeasoningUse implements AutoCloseable {
         synchronized void tick(){
             if(ended)return;var tracked=new HashSet<UUID>();for(var player:actor.getTrackedBy())tracked.add(player.getUniqueId());for(var entry:List.copyOf(viewers.entrySet()))if(!entry.getKey().equals(actor.getUniqueId())&&!tracked.contains(entry.getKey())){entry.getValue().sendPacket(remove,false);viewers.remove(entry.getKey());}
             var point=actor.getLocation();double nx=point.getX(),ny=point.getY()+1,nz=point.getZ();if(x==nx&&y==ny&&z==nz)return;x=nx;y=ny;z=nz;
-            Object path=PositionPathProxy.INSTANCE.of(Vec3Proxy.INSTANCE.newInstance(x,y,z)),move=ClientboundEntityPositionSyncPacketProxy.INSTANCE.newInstance(entity,path,0,0,false);for(var client:viewers.values())client.sendPacket(move,false);
+            Object move = EntityPositionPackets.sync(entity, x, y, z);
+            for (var client : viewers.values()) client.sendPacket(move, false);
         }
         synchronized void end(){if(ended)return;ended=true;for(var client:viewers.values())try{client.sendPacket(remove,false);}catch(RuntimeException failure){report(failure);}viewers.clear();}
     }
@@ -76,6 +79,12 @@ public final class SeasoningUse implements AutoCloseable {
         try{stop(actor);var point=actor.getLocation();actor.getWorld().playSound(point,"kaleidoscope_grilling:action_success",SoundCategory.PLAYERS,.8f,1);actor.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,point.add(0,1,0),12,.25,.35,.25,.05);}catch(RuntimeException failure){report(failure);}
     }
     private void report(Throwable failure){if(reported.compareAndSet(false,true))plugin.getLogger().log(java.util.logging.Level.WARNING,"Seasoning use sound failed; item use retained",failure);}
-    public void prepareModels(java.nio.file.Path root)throws java.io.IOException{Item item=Item.byId(Key.of(ID));if(item!=null&&!item.isEmpty()){var model=net.kaleidoscope.lib.item.ClientItemModels.resolve(item);if(model.isPresent())SeasoningShakeModels.apply(root,model.get());}}
+    public void prepareModels(java.nio.file.Path root) throws java.io.IOException {
+        if (!VersionHelper.isOrAbove1_21_2) return;
+        Item item = Item.byId(Key.of(ID));
+        if (item == null || item.isEmpty()) return;
+        var model = net.kaleidoscope.lib.item.ClientItemModels.resolve(item);
+        if (model.isPresent()) SeasoningShakeModels.apply(root, model.get());
+    }
     @Override public void close(){List<Use> retiring;synchronized(using){if(closed)return;closed=true;retiring=List.copyOf(using.values());using.clear();}for(var use:retiring)use.end();}
 }

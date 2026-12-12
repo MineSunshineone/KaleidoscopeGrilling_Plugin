@@ -14,6 +14,9 @@ import org.yaml.snakeyaml.nodes.*;
 /** Replace recognized prototype definitions before CE loads them; saved workstation data keeps its key. */
 public final class ApplianceMigration {
     private static final String NS="kaleidoscope_grilling:",FILE="configuration/appliance/workstations.yml",CRAFTING="configuration/recipe/crafting.yml";
+    private static final String ITEMS = "configuration/item/items.yml";
+    private static final String POWDER = NS + "sweet_potato_powder";
+    private static final String CONSUMABLE = "minecraft:consumable";
     private static final String VAT="configuration/appliance/big_vat.yml",PRESS="configuration/appliance/oil_press.yml";
     private static final String LEGACY_VAT_LF="f37f36e723c6d629f9f84d57a9db82dc66d9363afb1a13eebdd5b03692cbf97c";
     private static final String LEGACY_PRESS_LF="126fc5e3b3bbbd4461ed0ae77029fb81922bed232b66dd211f284f0ca0f66419";
@@ -21,16 +24,16 @@ public final class ApplianceMigration {
     private ApplianceMigration(){ }
     public static int apply(Path pack,InputStream source)throws IOException {
         if(source==null)throw new IOException("Missing appliance pack template");
-        String appliances=null,chopping=null,skewers=null,tags=null,crafting=null,vat=null,press=null;
+        String appliances=null,chopping=null,skewers=null,tags=null,crafting=null,vat=null,press=null,items=null;
         try(var zip=new ZipInputStream(source)){java.util.zip.ZipEntry entry;while((entry=zip.getNextEntry())!=null){
-            if(!Set.of(FILE,"compat/cookery.yml","configuration/recipe/skewers.yml","migrations/skewer-tags.json",CRAFTING,VAT,PRESS).contains(entry.getName()))continue;
+            if(!Set.of(FILE,"compat/cookery.yml","configuration/recipe/skewers.yml","migrations/skewer-tags.json",CRAFTING,VAT,PRESS,ITEMS).contains(entry.getName()))continue;
             byte[] bytes=zip.readNBytes(8_388_609);if(bytes.length>8_388_608)throw new IOException("Oversized appliance template");
             String text=new String(bytes,StandardCharsets.UTF_8);
-            switch(entry.getName()){case FILE->appliances=text;case "compat/cookery.yml"->chopping=text;case "configuration/recipe/skewers.yml"->skewers=text;case "migrations/skewer-tags.json"->tags=text;case CRAFTING->crafting=text;case VAT->vat=text;case PRESS->press=text;}
-            if(appliances!=null&&chopping!=null&&skewers!=null&&tags!=null&&crafting!=null&&vat!=null&&press!=null)break;
+            switch(entry.getName()){case FILE->appliances=text;case "compat/cookery.yml"->chopping=text;case "configuration/recipe/skewers.yml"->skewers=text;case "migrations/skewer-tags.json"->tags=text;case CRAFTING->crafting=text;case VAT->vat=text;case PRESS->press=text;case ITEMS->items=text;}
+            if(appliances!=null&&chopping!=null&&skewers!=null&&tags!=null&&crafting!=null&&vat!=null&&press!=null&&items!=null)break;
         }}
         if(appliances==null||chopping==null)throw new IOException("Missing grill configuration template");
-        int changed=apply(pack,appliances,tags)+chopping(pack.toRealPath(),chopping)+skewerBookTag(pack.toRealPath());
+        int changed=apply(pack,appliances,tags,items)+chopping(pack.toRealPath(),chopping)+skewerBookTag(pack.toRealPath());
         return changed+(skewers!=null&&tags!=null?skewerIngredients(pack.toRealPath(),skewers,tags):0)
                 +(crafting!=null?stockSmokingTiming(pack,crafting):0)+(vat!=null?stockVatCarrier(pack,vat):0)+(press!=null?stockPressCarrier(pack,press):0);
     }
@@ -107,10 +110,10 @@ public final class ApplianceMigration {
         return changed;
     }
     static int apply(Path pack,String source)throws IOException {
-        return apply(pack,source,null);
+        return apply(pack,source,null,null);
     }
-    private static int apply(Path pack,String source,String tags)throws IOException {
-        Path root=pack.toRealPath(),logical=root.resolve(FILE),visualCache=pack.toAbsolutePath().normalize().getParent().getParent().resolve("cache/visual_block_states.json");if(!Files.exists(logical))return itemData(root,tags)+pepperSoil(root)+bookView(root)+cropAppearances(root,visualCache);Path file=logical.toRealPath();if(!file.startsWith(root))throw new IOException("Appliance configuration points outside pack");
+    private static int apply(Path pack,String source,String tags,String items)throws IOException {
+        Path root=pack.toRealPath(),logical=root.resolve(FILE),visualCache=pack.toAbsolutePath().normalize().getParent().getParent().resolve("cache/visual_block_states.json");if(!Files.exists(logical))return itemData(root,tags,items)+pepperSoil(root)+bookView(root)+cropAppearances(root,visualCache);Path file=logical.toRealPath();if(!file.startsWith(root))throw new IOException("Appliance configuration points outside pack");
         byte[] original=Files.readAllBytes(file);var current=load(new String(original,StandardCharsets.UTF_8));var defaults=load(source);int changed=0;
         for(String name:List.of("grill","big_vat","oil_press")) {
             String key="blocks."+NS+name;var old=current.getConfigurationSection(key);if(old==null)continue;
@@ -128,7 +131,7 @@ public final class ApplianceMigration {
             changed++;
         }
         if(changed>0)save(file,original,current.saveToString());
-        return changed+itemData(root,tags)+pepperSoil(root)+bookView(root)+cropAppearances(root,visualCache);
+        return changed+itemData(root,tags,items)+pepperSoil(root)+bookView(root)+cropAppearances(root,visualCache);
     }
     public static int threading(Path pack,InputStream source)throws IOException{
         if(source==null)throw new IOException("Missing legacy threading definitions");String template;
@@ -271,10 +274,10 @@ public final class ApplianceMigration {
         if(cacheOutput!=null)save(cache,before,cacheOutput);
         return changed+removed;
     }
-    private static int itemData(Path root,String tags)throws IOException {
-        return itemData(root,tags,"configuration/item/items.yml")+itemData(root,tags,"configuration/crop/crops.yml");
+    private static int itemData(Path root,String tags,String items)throws IOException {
+        return itemData(root,tags,ITEMS,items)+itemData(root,tags,"configuration/crop/crops.yml",null);
     }
-    private static int itemData(Path root,String bundledTags,String relative)throws IOException {
+    private static int itemData(Path root,String bundledTags,String relative,String bundledItems)throws IOException {
         Path logical=root.resolve(relative);if(!Files.exists(logical))return 0;Path file=logical.toRealPath();if(!file.startsWith(root))throw new IOException("Grill item configuration points outside pack");
         byte[] original=Files.readAllBytes(file);var options=new LoaderOptions();options.setProcessComments(true);options.setCodePointLimit(8_388_608);var dump=new DumperOptions();dump.setProcessComments(true);
         var yaml=new Yaml(new org.yaml.snakeyaml.constructor.SafeConstructor(options),new org.yaml.snakeyaml.representer.Representer(dump),dump,options);Node rootNode;
@@ -317,12 +320,72 @@ public final class ApplianceMigration {
             Node next=put(rootNode,List.of("items",NS+"oil_residue","behavior"),0,behavior,false);
             if(next!=rootNode){rootNode=next;count++;}
         }
-        if(at(rootNode,"items",NS+"sweet_potato_powder") instanceof MappingNode){
-            Node consume=yaml.compose(new StringReader("consume_seconds: 1.5\nanimation: bow\nhas_consume_particles: false\nsound: minecraft:intentionally_empty\n"));
-            Node next=put(rootNode,List.of("items",NS+"sweet_potato_powder","data","components","minecraft:consumable"),0,consume,false);
-            if(next!=rootNode){rootNode=next;count++;}
+        Node next = migratePowder(rootNode, yaml);
+        if (next != rootNode) {
+            // Only restore packaged bytes if the entire file is exactly the previous migrator's output.
+            // Otherwise keep operator edits and use the normal node-level migration and backup.
+            if (count == 0 && bundledItems != null && matchesInjectedDefault(original, bundledItems, yaml)) {
+                save(file, original, bundledItems);
+                return 1;
+            }
+            rootNode = next;
+            count++;
         }
         if(count>0){var writer=new StringWriter();yaml.serialize(rootNode,writer);save(file,original,writer.toString());}return count;
+    }
+
+    private static final String OLD_POWDER_USE = """
+            consume_seconds: 1.5
+            animation: bow
+            has_consume_particles: false
+            sound: minecraft:intentionally_empty
+            """;
+
+    private static Node migratePowder(Node root, Yaml yaml) throws IOException {
+        if (!(at(root, "items", POWDER) instanceof MappingNode powder)) return root;
+        Node components = at(powder, "data", "components");
+        if (components != null && !(components instanceof MappingNode)) return root;
+        Node direct = at(components, CONSUMABLE);
+        if (direct != null && !OLD_POWDER_USE.equals(serialize(yaml, direct))) return root;
+        if (at(components, "consumable") != null || at(components, "food") != null
+                || at(components, "minecraft:food") != null) return root;
+
+        // CE merges matching $$ blocks into their parent. Never append an unconditional component.
+        if (components instanceof MappingNode map) {
+            boolean versioned = map.getValue().stream().anyMatch(entry ->
+                    entry.getKeyNode() instanceof ScalarNode key && key.getValue().startsWith("$$"));
+            if (versioned) {
+                Node guarded = at(map, "$$>=1.21.2", CONSUMABLE);
+                if (direct == null || guarded == null || !OLD_POWDER_USE.equals(serialize(yaml, guarded))) return root;
+            }
+            if (direct != null) {
+                var entries = new ArrayList<>(map.getValue());
+                entries.removeIf(entry -> entry.getKeyNode() instanceof ScalarNode key && CONSUMABLE.equals(key.getValue()));
+                var cleaned = new MappingNode(map.getTag(), entries, map.getFlowStyle());
+                root = put(root, List.of("items", POWDER, "data", "components"), 0, cleaned, true);
+                if (versioned) return root;
+            }
+        }
+
+        // Pre-guard packs: preserve other components and upgrade only the shipped or absent use rule.
+        Node modern = yaml.compose(new StringReader(OLD_POWDER_USE));
+        Node legacy = yaml.compose(new StringReader("nutrition: 0\nsaturation: 0\ncan_always_eat: true\neat_seconds: 1.5\n"));
+        Node next = put(root, List.of("items", POWDER, "data", "components", "$$>=1.21.2", CONSUMABLE), 0, modern, false);
+        return put(next, List.of("items", POWDER, "data", "components", "$$<1.21.2", "minecraft:food"), 0, legacy, false);
+    }
+
+    private static boolean matchesInjectedDefault(byte[] original, String bundledItems, Yaml yaml) throws IOException {
+        Node defaults = yaml.compose(new StringReader(bundledItems));
+        if (at(defaults, "items", POWDER, "data", "components", "$$>=1.21.2", CONSUMABLE) == null) return false;
+        Node injected = put(defaults, List.of("items", POWDER, "data", "components", CONSUMABLE), 0,
+                yaml.compose(new StringReader(OLD_POWDER_USE)), false);
+        return Arrays.equals(original, serialize(yaml, injected).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String serialize(Yaml yaml, Node node) {
+        var writer = new StringWriter();
+        yaml.serialize(node, writer);
+        return writer.toString();
     }
     private static int skewerBookTag(Path root)throws IOException {
         int count=0;

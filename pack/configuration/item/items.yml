@@ -8154,11 +8154,18 @@ items:
               - 16777215
               - 16777215
               - 16777215
-        minecraft:consumable:
-          consume_seconds: 4
-          animation: none
-          has_consume_particles: false
-          sound: minecraft:intentionally_empty
+        $$>=1.21.2:
+          minecraft:consumable:
+            consume_seconds: 4
+            animation: none
+            has_consume_particles: false
+            sound: minecraft:intentionally_empty
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 0
+            saturation: 0
+            can_always_eat: true
+            eat_seconds: 4.0
     model:
       type: range_dispatch
       property: custom_model_data
@@ -22446,11 +22453,18 @@ items:
       lore:
         - <!i><gray><lang:tooltip.kaleidoscope_grilling.sweet_potato_powder.knead>
       components:
-        minecraft:consumable:
-          consume_seconds: 1.5
-          animation: bow
-          has_consume_particles: false
-          sound: minecraft:intentionally_empty
+        $$>=1.21.2:
+          minecraft:consumable:
+            consume_seconds: 1.5
+            animation: bow
+            has_consume_particles: false
+            sound: minecraft:intentionally_empty
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 0
+            saturation: 0
+            can_always_eat: true
+            eat_seconds: 1.5
     model: kaleidoscope_grilling:item/sweet_potato_powder
     events:
       - on: consume

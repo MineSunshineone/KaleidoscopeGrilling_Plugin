@@ -43,10 +43,9 @@ public final class SkewerData {
             customLore = List.copyOf(customLore.subList(generated.size(), customLore.size()));
         var copy = ItemStackUtils.wrap(recorded.asOne()).customId(net.momirealms.craftengine.core.util.Key.of("kaleidoscope_grilling:raw_secret_skewer"));
         var rawTemplate = ItemStackUtils.wrap(raw);
-        for (String component : List.of("minecraft:item_model", "minecraft:item_name")) {
-            Object value = rawTemplate.getExactComponent(component);
-            if (value != null) copy.setExactComponent(component, value);
-        }
+        GrillingItemComponents.copyModel(rawTemplate, copy);
+        Object name = rawTemplate.getExactComponent("minecraft:item_name");
+        if (name != null) copy.setExactComponent("minecraft:item_name", name);
         ItemStack output = (ItemStack) copy.platformItem();
         output.editMeta(meta -> { meta.getPersistentDataContainer().remove(COOKED); meta.getPersistentDataContainer().remove(COOKED_STACKS); });
         write(output, raw(recorded), creator,plugin);
@@ -121,7 +120,14 @@ public final class SkewerData {
         GrillingItemComponents.editPdc(to, data -> from.getPersistentDataContainer().copyTo(data, false));
         if(failed(to))GrillingItemComponents.editPdc(to,data->data.set(FAILED_SOURCE,PersistentDataType.STRING,secret(from)?"custom":Items.id(from)));
         // Optional malformed visual data must not prevent returning the real food when a grill breaks.
-        try{int[] variants=variants(from);if(variants.length>0)to.editMeta(meta->meta.getPersistentDataContainer().set(VARIANTS,PersistentDataType.INTEGER_ARRAY,variants));}catch(IllegalArgumentException invalid){ }
+        try {
+            int[] variants = variants(from);
+            if (variants.length > 0) {
+                to.editMeta(meta -> meta.getPersistentDataContainer().set(VARIANTS, PersistentDataType.INTEGER_ARRAY, variants));
+            }
+        } catch (IllegalArgumentException invalid) {
+            plugin.getLogger().log(java.util.logging.Level.FINE, "Ignoring malformed skewer visual variants while copying skewer", invalid);
+        }
         List<ItemStack> ingredients = raw(from);
         if (ingredients.isEmpty() && plugin.skewers().raw(Items.id(from))) ingredients = plugin.skewers().display(Items.id(from));
         if (!ingredients.isEmpty()) write(to, ingredients, null,plugin);
@@ -152,7 +158,7 @@ public final class SkewerData {
         for (int i = 1; i < raw.size(); i++) for (int j = 0; j < i; j++) if (raw.get(i).isSimilar(raw.get(j))) duplicate = true;
         var food = SkewerNutrition.combine(effective(stack).stream().map(SkewerDataFood::food).filter(Objects::nonNull).toList(), duplicate, cooked(stack));
         var wrapped = ItemStackUtils.wrap(stack);
-        wrapped.setJavaComponent("minecraft:food", Map.of("nutrition", food.nutrition(), "saturation", food.saturation(), "can_always_eat", true));
+        GrillingItemComponents.setNutrition(wrapped, food.nutrition(), food.saturation(), true);
         stack.setItemMeta(((ItemStack) wrapped.platformItem()).getItemMeta());
         List<Component> lore = new ArrayList<>();
         for (ItemStack ingredient : raw) lore.add(Component.text("- ", NamedTextColor.GRAY).append(GrillingItemComponents.effectiveName(ingredient)).decoration(TextDecoration.ITALIC, false));

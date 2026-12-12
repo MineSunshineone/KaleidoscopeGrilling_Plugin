@@ -1,19 +1,36 @@
 plugins { id 'java' }
 
 group = 'ict.minesunshineone'
-version = '0.2.0'
+version = providers.gradleProperty('version').orElse('26.12.1').get()
 
 repositories {
     mavenLocal()
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://repo.momirealms.net/releases/' }
 }
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').orElse('26.11').get()
-def kaleidoscopeLibVersion = providers.gradleProperty('kaleidoscopeLibVersion').orElse('1.0.0').get()
-def kaleidoscopeCookeryVersion = providers.gradleProperty('kaleidoscopeCookeryVersion').orElse('1.3.0').get()
+def kaleidoscopeLibVersion = providers.gradleProperty('kaleidoscopeLibVersion').orElse('26.12.1').get()
+def kaleidoscopeCookeryVersion = providers.gradleProperty('kaleidoscopeCookeryVersion').orElse('26.12.1').get()
 def serverDir = providers.gradleProperty('serverDir').orElse(providers.environmentVariable('KALEIDOSCOPE_SERVER_DIR'))
 def serverHome = file(serverDir.orElse('local-server').get())
+def detectServerJar = { File home ->
+    def dir = new File(home, 'versions/26.3')
+    if (!dir.isDirectory()) return ''
+    for (def name : ['paper-26.3.jar', 'shiroha-26.3.jar']) {
+        def candidate = new File(dir, name)
+        if (candidate.isFile()) return candidate.absolutePath
+    }
+    def jars = dir.listFiles({ File f -> f.isFile() && f.name.endsWith('.jar') } as FileFilter)
+    if (jars != null && jars.length > 0) {
+        Arrays.sort(jars, Comparator.comparing { File f -> f.name })
+        return jars[0].absolutePath
+    }
+    return ''
+}
+def nativeRuntimePath = providers.gradleProperty('nativeServerJar').orElse(detectServerJar(serverHome)).get()
+def nativeRuntimeFile = nativeRuntimePath ? file(nativeRuntimePath) : null
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -45,7 +62,9 @@ dependencies {
 
     // Compat sourceSet isolates 26.3 NMS / ByteBuddy adapters while emitting Java 21 bytecode (major 65).
     compatCompileOnly 'io.papermc.paper:paper-api:26.3.build.222-stable'
-    compatCompileOnly files(new File(serverHome, 'versions/26.3/shiroha-26.3.jar'))
+    if (nativeRuntimeFile != null && nativeRuntimeFile.isFile()) {
+        compatCompileOnly files(nativeRuntimeFile)
+    }
     compatCompileOnly fileTree(new File(serverHome, 'libraries')) {
         include 'com/mojang/datafixerupper/**/*.jar',
                 'io/netty/**/*.jar',
@@ -63,7 +82,7 @@ sourceSets.named('compat') {
 
 tasks.named('compileCompatJava') {
     doFirst {
-        if (!serverDir.isPresent() || !new File(serverHome, 'versions/26.3/shiroha-26.3.jar').isFile()
+        if (!serverDir.isPresent() || nativeRuntimeFile == null || !nativeRuntimeFile.isFile()
                 || !new File(serverHome, 'plugins/CraftEngine/libs').isDirectory()) {
             throw new GradleException('Set -PserverDir to an initialized 26.3 server directory for CraftEngine 26.11.')
         }

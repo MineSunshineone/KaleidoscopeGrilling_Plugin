@@ -1,11 +1,7 @@
 package ict.minesunshineone.grilling.block.entity.render;
 
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -15,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kaleidoscope.lib.block.DisplayTickSampling;
-import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.EntityUtils;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -27,15 +22,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Event;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 /** Block owners publish snapshots; each player emits particles and sound packets on their own region. */
-public final class GrillAmbience implements Listener, AutoCloseable {
+public final class GrillAmbience implements AutoCloseable {
     // Source Ogg: 1,363,968 samples at 48 kHz; checked against the bundled asset.
     public static final long LOOP_NANOS = 28_416_000_000L;
 
@@ -43,8 +32,7 @@ public final class GrillAmbience implements Listener, AutoCloseable {
     private final GrillSoundPackets sounds = new GrillSoundPackets();
     private final ConcurrentMap<UUID, ConcurrentMap<Long, ConcurrentMap<BlockPos, Source>>> active = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, Session> sessions = new ConcurrentHashMap<>();
-    private final ConcurrentMap<UUID, ScheduledTask> fallbackTasks = new ConcurrentHashMap<>();
-    private final boolean nativeClientTick;
+    private final PlayerTickDispatcher dispatcher;
     private volatile boolean closed;
 
     private static final class Source {
@@ -122,61 +110,7 @@ public final class GrillAmbience implements Listener, AutoCloseable {
 
     public GrillAmbience(KaleidoscopeGrillingPlugin plugin) {
         this.plugin = plugin;
-        this.nativeClientTick = registerClientTickHook(plugin);
-        if (!this.nativeClientTick) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                startFallbackTicker(player);
-            }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private boolean registerClientTickHook(KaleidoscopeGrillingPlugin plugin) {
-        try {
-            Class<? extends Event> eventClass = (Class<? extends Event>) Class.forName("io.papermc.paper.event.packet.ClientTickEndEvent");
-            MethodHandle getPlayer = MethodHandles.publicLookup()
-                    .unreflect(eventClass.getMethod("getPlayer"))
-                    .asType(MethodType.methodType(Player.class, Event.class));
-            Bukkit.getPluginManager().registerEvent(eventClass, this, EventPriority.MONITOR, (listener, event) -> {
-                if (!eventClass.isInstance(event)) {
-                    return;
-                }
-                try {
-                    Player player = (Player) getPlayer.invokeExact(event);
-                    if (player != null) {
-                        tickPlayer(player);
-                    }
-                } catch (Throwable error) {
-                    if (error instanceof Error fatal) {
-                        throw fatal;
-                    }
-                }
-            }, plugin, false);
-            return true;
-        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException legacyPaper1211) {
-            return false;
-        }
-    }
-
-    private void startFallbackTicker(Player player) {
-        if (this.closed || this.nativeClientTick) {
-            return;
-        }
-        UUID id = player.getUniqueId();
-        ScheduledTask task = SafeScheduler.runEntityAtFixedRate(this.plugin, player, scheduled -> {
-            if (this.closed || !player.isOnline()) {
-                scheduled.cancel();
-                this.fallbackTasks.remove(id, scheduled);
-                return;
-            }
-            tickPlayer(player);
-        }, () -> this.fallbackTasks.remove(id), 1L, 1L);
-        if (task != null) {
-            ScheduledTask previous = this.fallbackTasks.put(id, task);
-            if (previous != null) {
-                previous.cancel();
-            }
-        }
+        this.dispatcher = new PlayerTickDispatcher(plugin, this::tickPlayer, this::onQuit);
     }
 
     private static long chunk(int x, int z) {
@@ -284,30 +218,14 @@ public final class GrillAmbience implements Listener, AutoCloseable {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void join(PlayerJoinEvent event) {
-        if (!this.nativeClientTick) {
-            startFallbackTicker(event.getPlayer());
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void quit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
-        ScheduledTask task = this.fallbackTasks.remove(id);
-        if (task != null) {
-            task.cancel();
-        }
-        this.sessions.computeIfPresent(id, (key, session) -> session.player == event.getPlayer() ? null : session);
+    private void onQuit(Player player) {
+        this.sessions.computeIfPresent(player.getUniqueId(), (key, session) -> session.player == player ? null : session);
     }
 
     @Override
     public void close() {
         this.closed = true;
-        for (ScheduledTask task : this.fallbackTasks.values()) {
-            task.cancel();
-        }
-        this.fallbackTasks.clear();
+        this.dispatcher.close();
         this.active.clear();
         this.sessions.values().forEach(Session::stop);
         this.sessions.clear();

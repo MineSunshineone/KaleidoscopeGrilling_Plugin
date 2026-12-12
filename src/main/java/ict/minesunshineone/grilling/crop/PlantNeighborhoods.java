@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.*;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.*;
 import org.bukkit.plugin.Plugin;
 
@@ -51,8 +52,7 @@ public final class PlantNeighborhoods implements AutoCloseable {
                 for(var cell:entry.getValue()){var value=read.apply(cell);sample.values[cell.index]=value.value;sample.matches[cell.index]=value.matches;}
                 if(live(spot,token))done.complete(null);else done.cancel(false);
             }catch(Throwable error){done.completeExceptionally(error);}};
-            try{if(Bukkit.isOwnedByCurrentRegion(world,cx,cz))task.run();else Bukkit.getRegionScheduler().execute(plugin,world,cx,cz,task);}
-            catch(RuntimeException error){done.completeExceptionally(error);}
+            if(Bukkit.isOwnedByCurrentRegion(world,cx,cz))task.run();else if(!SafeScheduler.runRegion(plugin,world,cx,cz,task))done.cancel(false);
         }
         CompletableFuture.allOf(work.toArray(CompletableFuture[]::new)).whenComplete((ignored,error)->{
             if(error!=null){if(error.getCause() instanceof CancellationException||error instanceof CancellationException)deliver(world,spot,token,unavailable);else{pending.remove(spot,token);if(!closed&&plugin.isEnabled())plugin.getLogger().log(java.util.logging.Level.WARNING,"Plant neighborhood read aborted",error);}return;}
@@ -64,8 +64,7 @@ public final class PlantNeighborhoods implements AutoCloseable {
         Runnable finish=()->{try{
             if(live(spot,token)&&world.isChunkLoaded(spot.x>>4,spot.z>>4)&&Bukkit.isOwnedByCurrentRegion(world,spot.x>>4,spot.z>>4)){pending.remove(spot,token);action.run();}
         }catch(RuntimeException|LinkageError failure){plugin.getLogger().log(java.util.logging.Level.SEVERE,"Plant neighborhood commit failed",failure);}finally{pending.remove(spot,token);}};
-        try{if(Bukkit.isOwnedByCurrentRegion(world,spot.x>>4,spot.z>>4))finish.run();else Bukkit.getRegionScheduler().execute(plugin,world,spot.x>>4,spot.z>>4,finish);}
-        catch(RuntimeException stopped){pending.remove(spot,token);if(!closed&&plugin.isEnabled())plugin.getLogger().log(java.util.logging.Level.WARNING,"Plant neighborhood owner dispatch aborted",stopped);}
+        if(Bukkit.isOwnedByCurrentRegion(world,spot.x>>4,spot.z>>4))finish.run();else if(!SafeScheduler.runRegion(plugin,world,spot.x>>4,spot.z>>4,finish))pending.remove(spot,token);
     }
     @Override public void close(){closed=true;pending.clear();}
 }

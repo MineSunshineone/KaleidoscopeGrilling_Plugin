@@ -1,25 +1,33 @@
 package ict.minesunshineone.grilling.item.compat;
 
+import ict.minesunshineone.grilling.item.GrillingItemComponents;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import net.kaleidoscope.lib.compat.ItemCompat;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
 import org.bukkit.inventory.ItemStack;
 
 /**
  * Multi-version (1.21.1-26.3) NMS bridge for DataComponents.CONTAINER and ItemStack.finishUsingItem.
  */
-public final class GrillingComponentsCompat {
-    private static volatile Method containerStreamMethod;
-    private static volatile Method finishUsingMethod;
-    private static volatile Method entityLevelMethod;
+public final class GrillingComponentsCompat implements GrillingItemComponents.Compat {
+    private static final MethodHandle CONTAINER_STREAM = resolveContainerStreamHandle();
 
-    private GrillingComponentsCompat() { }
+    public GrillingComponentsCompat() { }
 
-    public static List<ItemStack> getContainer(ItemStack stack) {
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<ItemStack> getContainer(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
@@ -29,20 +37,22 @@ public final class GrillingComponentsCompat {
             return null;
         }
         try {
-            Method streamMethod = resolveContainerStreamMethod();
-            @SuppressWarnings("unchecked")
-            Stream<net.minecraft.world.item.ItemStack> stream = (Stream<net.minecraft.world.item.ItemStack>) streamMethod.invoke(contents);
+            Stream<net.minecraft.world.item.ItemStack> stream = (Stream<net.minecraft.world.item.ItemStack>) CONTAINER_STREAM.invokeExact(contents);
             List<ItemStack> result = new ArrayList<>();
             stream.forEach(item -> result.add(item == null || item.isEmpty()
                     ? ItemStack.empty()
                     : ItemCompat.asBukkitCopy(item)));
             return result;
-        } catch (ReflectiveOperationException error) {
+        } catch (Throwable error) {
+            if (error instanceof Error fatal) {
+                throw fatal;
+            }
             throw new IllegalStateException("Cannot read native container component", error);
         }
     }
 
-    public static void setContainer(ItemStack stack, List<ItemStack> items) {
+    @Override
+    public void setContainer(ItemStack stack, List<ItemStack> items) {
         if (stack == null || stack.isEmpty()) {
             return;
         }
@@ -60,26 +70,25 @@ public final class GrillingComponentsCompat {
         stack.setItemMeta(updated.getItemMeta());
     }
 
-    public static ItemStack finishUsingItem(org.bukkit.entity.LivingEntity actor, ItemStack food) {
-        try {
-            Object nmsEntity = net.momirealms.craftengine.bukkit.api.BukkitAdaptor.adapt(actor).minecraftEntity();
-            Object nmsLevel = resolveEntityLevelMethod().invoke(nmsEntity);
-            Object nmsStack = ItemCompat.asNMSCopy(food);
-            Object result = resolveFinishUsingMethod().invoke(nmsStack, nmsLevel, nmsEntity);
-            return result == null ? ItemStack.empty() : ItemCompat.asBukkitCopy(result);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Failed to invoke native finishUsingItem", error);
-        }
+    @Override
+    public ItemStack finishUsingItem(org.bukkit.entity.LivingEntity actor, ItemStack food) {
+        LivingEntity nmsEntity = (LivingEntity) BukkitAdaptor.adapt(actor).minecraftEntity();
+        net.minecraft.world.item.ItemStack nmsStack = (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(food);
+        // Upcast to Entity so bytecode references Entity.level()LLevel; (stable across 1.21.1-26.3).
+        net.minecraft.world.item.ItemStack result = nmsStack.finishUsingItem(((Entity) nmsEntity).level(), nmsEntity);
+        return result == null ? ItemStack.empty() : ItemCompat.asBukkitCopy(result);
     }
 
-    public static ItemStack damageAutomationTool(ItemStack item, org.bukkit.entity.LivingEntity actor, org.bukkit.inventory.EquipmentSlot slot) {
+    @Override
+    public ItemStack damageAutomationTool(ItemStack item, org.bukkit.entity.LivingEntity actor, org.bukkit.inventory.EquipmentSlot slot) {
         net.minecraft.world.item.ItemStack raw = (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(item.clone());
-        net.minecraft.world.entity.LivingEntity nativeActor = (net.minecraft.world.entity.LivingEntity) net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy.INSTANCE.getEntity(actor);
+        LivingEntity nativeActor = (LivingEntity) CraftEntityProxy.INSTANCE.getEntity(actor);
         raw.hurtAndBreak(1, nativeActor, toNmsSlot(slot));
         return ItemCompat.asBukkitCopy(raw);
     }
 
-    public static int nativeItemId(ItemStack stack) {
+    @Override
+    public int nativeItemId(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return -1;
         }
@@ -100,44 +109,17 @@ public final class GrillingComponentsCompat {
         };
     }
 
-    private static Method resolveContainerStreamMethod() throws NoSuchMethodException {
-        Method cached = containerStreamMethod;
-        if (cached != null) {
-            return cached;
-        }
+    private static MethodHandle resolveContainerStreamHandle() {
         for (String name : new String[]{"itemCopies", "stream"}) {
             try {
                 Method found = ItemContainerContents.class.getMethod(name);
-                containerStreamMethod = found;
-                return found;
-            } catch (NoSuchMethodException ignored) {
+                return MethodHandles.publicLookup()
+                        .unreflect(found)
+                        .asType(MethodType.methodType(Stream.class, ItemContainerContents.class));
+            } catch (ReflectiveOperationException ignored) {
                 // Try next version's method name
             }
         }
-        throw new NoSuchMethodException("ItemContainerContents.itemCopies/stream");
-    }
-
-    private static Method resolveFinishUsingMethod() throws NoSuchMethodException {
-        Method cached = finishUsingMethod;
-        if (cached != null) {
-            return cached;
-        }
-        Method found = net.minecraft.world.item.ItemStack.class.getMethod(
-                "finishUsingItem",
-                net.minecraft.world.level.Level.class,
-                net.minecraft.world.entity.LivingEntity.class
-        );
-        finishUsingMethod = found;
-        return found;
-    }
-
-    private static Method resolveEntityLevelMethod() throws NoSuchMethodException {
-        Method cached = entityLevelMethod;
-        if (cached != null) {
-            return cached;
-        }
-        Method found = net.minecraft.world.entity.Entity.class.getMethod("level");
-        entityLevelMethod = found;
-        return found;
+        throw new ExceptionInInitializerError("ItemContainerContents.itemCopies/stream not found");
     }
 }

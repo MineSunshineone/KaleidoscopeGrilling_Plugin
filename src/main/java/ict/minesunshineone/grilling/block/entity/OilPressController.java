@@ -9,6 +9,7 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.PreparedEntityOutput;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -35,6 +36,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class OilPressController extends WorkstationController {
     private static final String CAKE = "kaleidoscope_grilling:oil_cake";
+    private static final int[] ALL_SLOTS = {0};
+    private static final int[] NO_SLOTS = {};
     private final OilPressProcess process = new OilPressProcess();
     private final Object container;
     private final Inventory inventory;
@@ -109,7 +112,7 @@ public final class OilPressController extends WorkstationController {
             playBlockSound(Sound.BLOCK_ANVIL_LAND,1.15f,.82f + ThreadLocalRandom.current().nextFloat() * .12f);
             world().spawnParticle(Particle.CRIT, location().add(.5, .9, .5), 14, .32, .18, .32, .08);
             Player player = Bukkit.getPlayer(playerId); Component status = status();
-            if (player != null) player.getScheduler().run(plugin, task -> player.sendActionBar(status), null);
+            if (player != null) SafeScheduler.runEntity(plugin, player, () -> player.sendActionBar(status));
             changed();
         }
         sync();
@@ -156,12 +159,12 @@ public final class OilPressController extends WorkstationController {
     private void failure(Component message) {
         long now = world().getGameTime(); if (lastFailure != Long.MIN_VALUE && now - lastFailure < 40) return;
         lastFailure = now; var world = world(); var pos = blockEntity.pos;
-        for (Player player : Bukkit.getOnlinePlayers()) player.getScheduler().run(plugin, task -> {
+        for (Player player : Bukkit.getOnlinePlayers()) SafeScheduler.runEntity(plugin, player, () -> {
             var location = player.getLocation();
             if (location.getWorld().equals(world) && location.getX() >= pos.x() - 6 && location.getX() <= pos.x() + 7
                     && location.getY() >= pos.y() - 6 && location.getY() <= pos.y() + 7 && location.getZ() >= pos.z() - 6 && location.getZ() <= pos.z() + 7)
                 player.sendActionBar(message);
-        }, null);
+        });
     }
     @Override protected void processChanged() { dirty = true;hudProbeTick=Long.MIN_VALUE; }
     private void sync() {
@@ -209,7 +212,7 @@ public final class OilPressController extends WorkstationController {
         @Override public List<Item> contents() { return List.of(getItem(0)); }
         @Override public void setMaxStackSize(int size) { }
         @Override public WorldPosition position() { return blockEntity.world == null ? null : new WorldPosition(blockEntity.world.world(), blockEntity.pos); }
-        @Override public int[] getSlotsForFace(Direction direction) { return owned() ? new int[]{0} : new int[0]; }
+        @Override public int[] getSlotsForFace(Direction direction) { return owned() ? ALL_SLOTS : NO_SLOTS; }
         @Override public boolean canPlaceItem(int slot, Item item) { return slot == 0 && owned() && cakes() < 4 && item.id().asString().equals(CAKE); }
         @Override public boolean canPlaceItemThroughFace(int slot, Item item, Direction direction) { return canPlaceItem(slot, item); }
         @Override public boolean canTakeItemThroughFace(int slot, Item item, Direction direction) { return false; }

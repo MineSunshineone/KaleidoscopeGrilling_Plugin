@@ -93,6 +93,7 @@ import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.consumption.ConsumptionGuards;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.util.DeferredItemReturns;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.item.behavior.FurnitureItemBehavior;
@@ -131,11 +132,8 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
     private SkewerRecipes skewers;
     private SkewerEating skewerEating;
     private volatile SkewerBookTooltips bookTooltips;
-    private GrillingFoodTooltips foodTooltips;
-    private NativeShapeUnload shapeUnload;
     private GrillAmbience grillAmbience;
     private SkewerVisuals skewerVisuals;
-    private ColdHouttuyniaRecipe coldHouttuynia;
     private SeasoningIngredients seasonings;
     private OilProfiles oils;
     private VatFluids vatFluids;
@@ -145,13 +143,11 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
     private GrillActions grillActions;
     private DeferredItemReturns foodReturns;
     private volatile HotFoodMaintenance hotFoodStorage;
-    private GrillingShapes grillingShapes;
     private PepperWorldgen pepperWorldgen;
     private PlantNeighborhoods plantNeighborhoods;
     private NativeTreeCapture.Guard treeCaptures;
     private SkewerPlateEating plateEating;
     private SweetPotatoPowder sweetPotatoPowder;
-    private AutoCloseable bookRemainders;
     private AdvancedRackItems rackItems;
     private AdvancedRackShortcuts rackShortcuts;
 
@@ -309,7 +305,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                     }
                     Component message = Component.translatable("command.kaleidoscope_grilling.grill.unlock_all", Component.text(count));
                     if (sender instanceof Player player) {
-                        player.getScheduler().run(this, task -> player.sendMessage(message), null);
+                        SafeScheduler.runEntity(this, player, () -> player.sendMessage(message));
                     } else {
                         sender.sendMessage("已解除 " + count + " 个烧烤架的自动化占用");
                     }
@@ -320,7 +316,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                 sender.sendMessage("该命令需要玩家执行");
                 return true;
             }
-            player.getScheduler().run(this, task -> {
+            SafeScheduler.runEntity(this, player, () -> {
                 RayTraceResult hit = player.rayTraceBlocks(6, FluidCollisionMode.NEVER);
                 Block block = hit == null ? null : hit.getHitBlock();
                 String key = "not_found";
@@ -339,7 +335,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                     }
                 }
                 player.sendActionBar(Component.translatable("command.kaleidoscope_grilling.grill." + key));
-            }, null);
+            });
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("hud")) {
@@ -352,13 +348,13 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                 return true;
             }
             boolean enabled = args[1].equalsIgnoreCase("on");
-            player.getScheduler().run(this, task -> {
+            SafeScheduler.runEntity(this, player, () -> {
                 MachineHud hud = machineHud();
                 if (hud != null) {
                     hud.enabled(player, enabled);
                     player.sendMessage(Component.translatable("hud.kaleidoscope_grilling.ce." + (enabled ? "enabled" : "disabled")));
                 }
-            }, null);
+            });
             return true;
         }
         boolean result = super.executeCommand(sender, label, args);
@@ -464,10 +460,10 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         if (!getServer().getWorlds().isEmpty()) {
             throw new IllegalStateException("Native oil registration requires a cold server start before worlds load");
         }
-        this.worldOils = NativeOilWorld.register();
+        this.worldOils = manage(NativeOilWorld.register());
         if (getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null) {
             // Attach before CE can deserialize kitchen blocks, so supplemental saved data is never discarded.
-            this.cookery = new CookeryIntegration(this);
+            this.cookery = manage(new CookeryIntegration(this));
             this.cookery.installHooks();
         }
     }
@@ -524,15 +520,16 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         super.onEnable();
         this.worldOils.installEntityPhysics(getClass().getClassLoader());
         getServer().getPluginManager().registerEvents(this.worldOils, this);
-        this.grassSeedDrops = new GrassSeedDrops();
+        this.grassSeedDrops = manage(new GrassSeedDrops());
         getServer().getPluginManager().registerEvents(this.grassSeedDrops, this);
         getServer().getPluginManager().registerEvents(new CookeryVinegar(this), this);
         this.sweetPotatoPowder = new SweetPotatoPowder(this);
         getServer().getPluginManager().registerEvents(this.sweetPotatoPowder, this);
-        this.knifeSources = new KnifeSources(this);
-        this.fortressWart = new FortressWartReplacement(this);
-        this.oilParticles = new NativeOilParticles(this);
-        getServer().getPluginManager().registerEvents(this.oilParticles, this);
+        this.knifeSources = manage(new KnifeSources(this));
+        registerManagedParser(this.knifeSources);
+        this.fortressWart = manage(new FortressWartReplacement(this));
+        registerManagedParser(this.fortressWart);
+        this.oilParticles = manage(new NativeOilParticles(this));
         getServer().getPluginManager().registerEvents(new OilDispenser(this), this);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:world_oil"), (block, section) -> {
             Key bucket = section.getNonNullIdentifier("bucket");
@@ -542,34 +539,33 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                 new NativeOilBucketBehavior(section.getNonNullIdentifier("block"), this::worldOilsReady, this.worldOils));
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:oil_residue"), (pack, path, id, section) ->
                 new OilResidueBehavior(() -> isEnabled() && !CraftEngine.instance().isReloading()));
-        this.effects = new GrillingEffects(this);
+        this.effects = manage(new GrillingEffects(this));
         this.effects.start();
-        this.advancements = new GrillingAdvancements(this);
+        this.advancements = manage(new GrillingAdvancements(this));
         getServer().getPluginManager().registerEvents(this.advancements, this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.advancements);
-        this.weddingCandy = new WeddingCandy(this);
-        CraftEngine.instance().packManager().registerConfigSectionParser(this.weddingCandy);
-        this.rackShortcuts = new AdvancedRackShortcuts(this);
+        registerManagedParser(this.advancements);
+        this.weddingCandy = manage(new WeddingCandy(this));
+        registerManagedParser(this.weddingCandy);
+        this.rackShortcuts = manage(new AdvancedRackShortcuts(this));
         getServer().getPluginManager().registerEvents(this.rackShortcuts, this);
         this.rackItems = new AdvancedRackItems(this);
         registerManagedParser(this.rackItems);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (block, section) -> new AdvancedRackBehavior(block, this));
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:advanced_rack"), (pack, path, id, section) -> new AdvancedRackItemBehavior(this));
-        this.grillAmbience = new GrillAmbience(this);
-        getServer().getPluginManager().registerEvents(this.grillAmbience, this);
+        this.grillAmbience = manage(new GrillAmbience(this));
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:grill"), (block, section) -> new GrillBehavior(block, this, section));
-        this.grillingShapes = new GrillingShapes();
-        getServer().getPluginManager().registerEvents(this.grillingShapes, this);
-        this.shapeUnload = new NativeShapeUnload(this.grillingShapes::close, this.worldOils::unload);
+        GrillingShapes grillingShapes = manage(new GrillingShapes());
+        getServer().getPluginManager().registerEvents(grillingShapes, this);
+        manage(new NativeShapeUnload(grillingShapes::close, this.worldOils::unload));
         getServer().getPluginManager().registerEvents(new AdvancedRackListener(this), this);
-        this.pepperWorldgen = new PepperWorldgen(this, this.fortressWart::decoration);
+        this.pepperWorldgen = manage(new PepperWorldgen(this, this.fortressWart::decoration));
         registerManagedParser(this.pepperWorldgen);
         getServer().getPluginManager().registerEvents(this.pepperWorldgen, this);
         this.pepperWorldgen.install();
-        this.plantNeighborhoods = new PlantNeighborhoods(this);
-        this.bookSupport = new BookSupportPhysics(this);
+        this.plantNeighborhoods = manage(new PlantNeighborhoods(this));
+        this.bookSupport = manage(new BookSupportPhysics(this));
         getServer().getPluginManager().registerEvents(this.bookSupport, this);
-        this.treeCaptures = new NativeTreeCapture.Guard(this);
+        this.treeCaptures = manage(new NativeTreeCapture.Guard(this));
         getServer().getPluginManager().registerEvents(this.treeCaptures, this);
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:crop"), (block, section) -> new GrillingCropBehavior(block, section, this));
         BlockBehaviors.register(Key.of("kaleidoscope_grilling:pepper_sapling"), (block, section) -> new PepperSaplingBehavior(block, section, this));
@@ -580,7 +576,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         this.skewers = new SkewerRecipes(this);
         this.skewerVisuals = new SkewerVisuals(this);
         registerManagedParser(this.skewerVisuals);
-        this.coldHouttuynia = new ColdHouttuyniaRecipe(this);
+        manage(new ColdHouttuyniaRecipe(this));
         SkewerBookRecipe.register(this);
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"), (pack, path, id, section) ->
                 new SkewerBookUse(this, FurnitureItemBehavior.FACTORY.create(pack, path, id, section)));
@@ -610,35 +606,36 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         OilPotListener oilListener = new OilPotListener(this);
         getServer().getPluginManager().registerEvents(oilListener, this);
         for (Player player : getServer().getOnlinePlayers()) {
-            player.getScheduler().run(this, task -> oilListener.hydrate(player), null);
-            player.getScheduler().run(this, task -> seasoningListener.hydrate(player), null);
+            SafeScheduler.runEntity(this, player, () -> oilListener.hydrate(player));
+            SafeScheduler.runEntity(this, player, () -> seasoningListener.hydrate(player));
         }
         this.foodReturns = new DeferredItemReturns(this, getDataFolder().toPath().resolve("pending-food-containers-v1.tsv"));
         GrillingListener listener = new GrillingListener(this);
         getServer().getPluginManager().registerEvents(listener, this);
-        this.skewerEating = new SkewerEating(this, listener);
+        this.skewerEating = manage(new SkewerEating(this, listener));
         getServer().getPluginManager().registerEvents(this.skewerEating, this);
         registerManagedParser(this.skewerEating);
-        this.bookTooltips = new SkewerBookTooltips(this);
-        this.foodTooltips = new GrillingFoodTooltips(this);
-        this.seasoningUse = new SeasoningUse(this);
-        this.hotFood = new HotFoodConsumption(this, listener::foodEffects);
+        this.bookTooltips = manage(new SkewerBookTooltips(this));
+        registerManagedParser(this.bookTooltips);
+        manage(new GrillingFoodTooltips(this));
+        this.seasoningUse = manage(new SeasoningUse(this));
+        this.hotFood = manage(new HotFoodConsumption(this, listener::foodEffects));
         registerConsumption(this.hotFood::nonPlayerFinished, listener::foodEffects);
         this.plateEating = new SkewerPlateEating(this, this.hotFood);
         ConsumptionService.instance().registerReplacement(this, this::handleItemFinishReplacement);
         this.hotFood.install();
-        this.grillActions = new GrillActions(this);
-        this.hotFoodStorage = new HotFoodMaintenance(this);
+        this.grillActions = manage(new GrillActions(this));
+        this.hotFoodStorage = manage(new HotFoodMaintenance(this));
         this.hotFoodStorage.install();
-        this.bookRemainders = installBookRemainders(stack -> SkewerBookRecipe.nativeRemainder(this, stack));
+        manage(installBookRemainders(stack -> SkewerBookRecipe.nativeRemainder(this, stack)));
         SkewerPlateListener plateListener = new SkewerPlateListener(this);
         getServer().getPluginManager().registerEvents(plateListener, this);
         for (Player player : getServer().getOnlinePlayers()) {
-            player.getScheduler().run(this, task -> plateListener.hydrate(player), null);
+            SafeScheduler.runEntity(this, player, () -> plateListener.hydrate(player));
         }
         if (getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")) {
             if (this.cookery == null) {
-                this.cookery = new CookeryIntegration(this);
+                this.cookery = manage(new CookeryIntegration(this));
             }
             this.cookery.installHooks();
             this.cookery.activate();
@@ -650,44 +647,13 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
 
     @Override
     public void onDisable() {
-        try (AutoCloseable effectSystems = this.effects;
-             AutoCloseable knifeDrops = this.knifeSources;
-             AutoCloseable seeds = this.grassSeedDrops;
-             AutoCloseable fortress = this.fortressWart;
-             AutoCloseable unload = this.shapeUnload;
-             AutoCloseable nativeOilWorld = this.worldOils;
-             AutoCloseable kitchen = this.cookery;
-             AutoCloseable nativeFood = this.hotFood;
-             AutoCloseable storage = this.hotFoodStorage;
-             AutoCloseable seasoningSounds = this.seasoningUse;
-             AutoCloseable actions = this.grillActions;
-             AutoCloseable nativeBook = this.bookRemainders;
-             AutoCloseable cold = this.coldHouttuynia;
-             AutoCloseable shapes = this.grillingShapes;
-             AutoCloseable forest = this.pepperWorldgen;
-             AutoCloseable shortcuts = this.rackShortcuts;
-             AutoCloseable ambience = this.grillAmbience;
-             AutoCloseable oilDisplay = this.oilParticles;
-             AutoCloseable bites = this.skewerEating;
-             AutoCloseable plantReads = this.plantNeighborhoods;
-             AutoCloseable treeProposals = this.treeCaptures;
-             AutoCloseable candyEvent = this.weddingCandy;
-             AutoCloseable nativeProgress = this.advancements;
-             AutoCloseable bookPhysics = this.bookSupport;
-             AutoCloseable recipePreviews = this.bookTooltips;
-             AutoCloseable foodHints = this.foodTooltips) {
-            // Closing every registered scope must continue if an earlier native reset fails.
-        } catch (Exception error) {
-            getLogger().log(java.util.logging.Level.WARNING, "Failed to close one or more Grilling hooks", error);
+        try {
+            super.onDisable();
         } finally {
             try {
-                try {
-                    GrillAutomationApi.clearTracking();
-                } finally {
-                    OilPotController.clearPlacements();
-                }
+                GrillAutomationApi.clearTracking();
             } finally {
-                super.onDisable();
+                OilPotController.clearPlacements();
             }
         }
     }

@@ -7,6 +7,7 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.*;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.bukkit.world.BukkitContainer;
 import net.momirealms.craftengine.core.block.*;
@@ -27,6 +28,8 @@ import java.util.*;
 
 public final class AdvancedRackController extends BlockEntityController implements InventoryHolder {
     private static final String DATA="grilling_advanced_rack";
+    private static final int[] ALL_SLOTS = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+    private static final int[] NO_SLOTS = {};
     private final KaleidoscopeGrillingPlugin plugin;
     private final ItemStack[] items=new ItemStack[9],filters=new ItemStack[9];
     private final ItemStack[] removed=new ItemStack[9];
@@ -117,11 +120,11 @@ public final class AdvancedRackController extends BlockEntityController implemen
         items[slot]=value;filters[slot]=craft(filter);removed[slot]=null;changed();
     }
     @Override public void loadCustomDataFromItem(Item item){var stack=(ItemStack)item.platformItem();var contents=AdvancedRackData.read(stack.asOne());template=stack.asOne();ict.minesunshineone.grilling.item.GrillingItemComponents.unsetContainer(template);checkedItems=null;restore(contents);}
-    @Override public void saveCustomData(CompoundTag tag){var data=new CompoundTag();data.putInt("version",1);data.putString("items",Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(Arrays.asList(items))));data.putString("filters",Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(Arrays.asList(filters))));if(template!=null)data.putString("template",Base64.getEncoder().encodeToString(template.serializeAsBytes()));tag.put(DATA,data);}
-    private static byte[] bytes(CompoundTag data,String key){String value=data.getString(key,"");if(value.length()>3_000_000)throw new IllegalArgumentException("Oversized rack data");return Base64.getDecoder().decode(value);}
+    @Override public void saveCustomData(CompoundTag tag){var data=new CompoundTag();data.putInt("version",1);data.putString("items",Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(Arrays.asList(items))));data.putString("filters",Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(Arrays.asList(filters))));if(template!=null)data.putString("template",Items.encodeBytes(template));tag.put(DATA,data);}
+    private static byte[] bytes(CompoundTag data,String key){String value=data.getString(key,"");if(value.length()>Items.DEFAULT_MAX_ENCODED_CHARS)throw new IllegalArgumentException("Oversized rack data");return Base64.getDecoder().decode(value);}
     @Override public void loadCustomData(CompoundTag tag){var data=tag.getCompound(DATA);if(data==null)return;if(data.getInt("version",0)!=1)throw new IllegalArgumentException("Unknown rack data version");
         var contents=new AdvancedRackData.Contents(Arrays.asList(ItemStack.deserializeItemsFromBytes(bytes(data,"items"))),Arrays.asList(ItemStack.deserializeItemsFromBytes(bytes(data,"filters"))));
-        ItemStack base=data.containsKey("template")?ItemStack.deserializeBytes(bytes(data,"template")):null;if(base!=null&&!Items.id(base).equals(AdvancedRackData.ID))throw new IllegalArgumentException("Invalid rack template");template=base;checkedItems=null;restore(contents);}
+        ItemStack base=data.containsKey("template")?Items.decodeBytes(data.getString("template")):null;if(base!=null&&!Items.id(base).equals(AdvancedRackData.ID))throw new IllegalArgumentException("Invalid rack template");template=base;checkedItems=null;restore(contents);}
     @Override public boolean hasElement(){return true;}
     @Override public void gatherElements(java.util.function.Consumer<BlockEntityElement> consumer){consumer.accept(display);}
     @Override public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world,ImmutableBlockState state){return createTickerHelper((BlockEntityTicker<AdvancedRackController>)(level,pos,block,value)->value.tick());}
@@ -136,7 +139,7 @@ public final class AdvancedRackController extends BlockEntityController implemen
         plugin.rackShortcuts().refresh(this);
     }
     @Override public void onLoad(){loaded=true;display.activate();plugin.rackShortcuts().register(this,true);dirty=true;tick();}
-    public void closeViews(){var owner=net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine.instance().javaPlugin();if(owner.isEnabled())for(var viewer:List.copyOf(viewers))if(viewer instanceof Player player)player.getScheduler().run(owner,task->{if(isInventory(player.getOpenInventory().getTopInventory()))player.closeInventory();},null);}
+    public void closeViews(){var owner=net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine.instance().javaPlugin();for(var viewer:List.copyOf(viewers))if(viewer instanceof Player player)SafeScheduler.runEntity(owner,player,()->{if(isInventory(player.getOpenInventory().getTopInventory()))player.closeInventory();});}
     @Override public void onUnload(){loaded=false;for(var watched:soundMenus.values())AdvancedRackFeedback.forget(watched.menu);soundMenus.clear();display.deactivate();plugin.rackShortcuts().register(this,false);closeViews();viewers.clear();}
     @Override public void onRemove(){if(destroyed)return;destroyed=true;onUnload();if(!suppressDrops&&blockEntity.world!=null&&net.kaleidoscope.lib.compat.GameRuleCompat.blockDrops(location().getWorld())){var base=template==null?Items.create(AdvancedRackData.ID,1):template;if(base!=null)location().getWorld().dropItem(location(),AdvancedRackData.write(base,contents()));else for(var item:items)if(!item.isEmpty())location().getWorld().dropItem(location(),item.clone());}Arrays.fill(items,ItemStack.empty());}
     private final class RackContainer implements BukkitContainer,WorldlyContainer {
@@ -153,7 +156,7 @@ public final class AdvancedRackController extends BlockEntityController implemen
         @Override public void clearContent(){if(valid()){Arrays.fill(items,ItemStack.empty());changed();}}
         @Override public List<Item> contents(){var list=new ArrayList<Item>();for(int i=0;i<9;i++)list.add(getItem(i));return list;}
         @Override public WorldPosition position(){return blockEntity.world==null?null:new WorldPosition(blockEntity.world.world(),blockEntity.pos.x(),blockEntity.pos.y(),blockEntity.pos.z());}
-        @Override public int[] getSlotsForFace(Direction direction){return valid()?new int[]{0,1,2,3,4,5,6,7,8}:new int[0];}
+        @Override public int[] getSlotsForFace(Direction direction){return valid()?ALL_SLOTS:NO_SLOTS;}
         @Override public boolean canPlaceItem(int slot,Item item){return !item.isEmpty()&&accepts(slot,(ItemStack)item.platformItem())&&preflight(Map.of(slot,((ItemStack)item.platformItem()).asQuantity(item.maxStackSize())));}
         @Override public boolean canPlaceItemThroughFace(int slot,Item item,Direction direction){return canPlaceItem(slot,item);}
         @Override public boolean canTakeItemThroughFace(int slot,Item item,Direction direction){return valid()&&slot>=0&&slot<9;}

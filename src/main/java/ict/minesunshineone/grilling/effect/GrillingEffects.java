@@ -9,10 +9,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import net.kaleidoscope.lib.compat.RegistryCompat;
 import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.LivingEffects;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.EntityEffect;
@@ -52,7 +54,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
     private static final NamespacedKey HEALED = new NamespacedKey("kaleidoscope_grilling", "dragon_healed");
     private static final NamespacedKey HEALTH_ON_QUIT = new NamespacedKey("kaleidoscope_grilling", "dragon_quit_health");
     private static final NamespacedKey INVINCIBLE_FEEDBACK = new NamespacedKey("kaleidoscope_grilling", "invincible_feedback");
-    private static final Attribute MAX_HEALTH = resolveMaxHealthAttribute();
+    private static final Attribute MAX_HEALTH = RegistryCompat.maxHealth();
 
     private final AutoCloseable healthSave;
     private final NumbProjection numb = new NumbProjection();
@@ -75,14 +77,6 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot install NativeDragonHealthSaveCompat", error);
         }
-    }
-
-    private static Attribute resolveMaxHealthAttribute() {
-        Attribute attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
-        if (attr == null) {
-            attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic.max_health"));
-        }
-        return attr;
     }
 
     @Override
@@ -200,7 +194,7 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
     }
 
     private void rebindNumb(Player actor) {
-        actor.getScheduler().run(this.owner, task -> this.numb.update(actor, has(actor, NUMB), true), null);
+        SafeScheduler.runEntity(this.owner, actor, () -> this.numb.update(actor, has(actor, NUMB), true));
     }
 
     private void updateDragonHealth(LivingEntity player, boolean sourceTick) {
@@ -253,7 +247,9 @@ public final class GrillingEffects extends LivingEffects implements AutoCloseabl
 
     @Override
     protected void tick(LivingEntity player, int tick) {
-        updateDragonHealth(player, true);
+        if (tick % 20 == 0) {
+            updateDragonHealth(player, true);
+        }
         if (!(player instanceof Player human) || !has(human, INVINCIBLE)) {
             return;
         }

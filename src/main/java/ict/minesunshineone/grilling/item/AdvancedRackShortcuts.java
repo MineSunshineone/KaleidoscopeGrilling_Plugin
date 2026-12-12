@@ -4,6 +4,7 @@ import ict.minesunshineone.grilling.api.OilPressApi;
 import ict.minesunshineone.grilling.block.entity.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.*;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
@@ -70,7 +71,7 @@ public final class AdvancedRackShortcuts implements Listener,AutoCloseable {
         return rack!=null&&rack.accessible(player)&&BukkitCraftEngine.instance().antiGriefProvider().test(player,Flag.OPEN_CONTAINER,at)?rack:null;
     }
     public void openNearest(Player player) {
-        if(!enabled())return;if(!Bukkit.isOwnedByCurrentRegion(player)){player.getScheduler().run(plugin,task->openNearest(player),null);return;}
+        if(!enabled())return;if(!Bukkit.isOwnedByCurrentRegion(player)){SafeScheduler.runEntity(plugin,player,()->openNearest(player));return;}
         if(player.getGameMode()==GameMode.SPECTATOR)return;var point=player.getLocation();var chunks=active.get(player.getWorld().getUID());BlockPos nearest=null;double minimum=Double.POSITIVE_INFINITY;
         if(chunks!=null)for(int x=(point.getBlockX()-8)>>4;x<=(point.getBlockX()+8)>>4;x++)for(int z=(point.getBlockZ()-8)>>4;z<=(point.getBlockZ()+8)>>4;z++) {
             var positions=chunks.get(chunk(x,z));if(positions==null)continue;
@@ -106,7 +107,7 @@ public final class AdvancedRackShortcuts implements Listener,AutoCloseable {
         });
     }
     private static int choice(int slot){if(slot==DEPOSIT)return 9;for(int i=0;i<9;i++)if(CELLS[i]==slot)return i;return -1;}
-    private void playerTask(Menu menu,Runnable action){menu.player.getScheduler().run(plugin,task->{try{action.run();}catch(RuntimeException error){release(menu);closeView(menu);message(menu.player,"rack_swap_failed");plugin.getLogger().log(java.util.logging.Level.SEVERE,"Advanced rack shortcut failed",error);}},()->release(menu));}
+    private void playerTask(Menu menu,Runnable action){if(!SafeScheduler.runEntity(plugin,menu.player,()->{try{action.run();}catch(RuntimeException error){release(menu);closeView(menu);message(menu.player,"rack_swap_failed");plugin.getLogger().log(java.util.logging.Level.SEVERE,"Advanced rack shortcut failed",error);}},()->release(menu)))release(menu);}
     private static void message(Player player,String key){player.sendActionBar(Component.translatable("message.kaleidoscope_grilling."+key));}
     private void render(Menu menu) {
         if(!menu.rack.accessible(menu.player))return;var contents=menu.rack.contents();var binding=AdvancedRackMemory.get(menu.player,menu.player.getInventory().getHeldItemSlot());
@@ -128,7 +129,7 @@ public final class AdvancedRackShortcuts implements Listener,AutoCloseable {
         });
     }
     private void release(Menu menu){menus.remove(menu.viewer,menu);watchers.computeIfPresent(menu.rack,(rack,views)->{views.remove(menu.viewer,menu);return views.isEmpty()?null:views;});}
-    private void closeView(Menu menu){var owner=BukkitCraftEngine.instance().javaPlugin();if(owner.isEnabled())menu.player.getScheduler().run(owner,task->{if(menu.inventory.equals(menu.player.getOpenInventory().getTopInventory()))menu.player.closeInventory();},null);}
+    private void closeView(Menu menu){SafeScheduler.runEntity(BukkitCraftEngine.instance().javaPlugin(),menu.player,()->{if(menu.inventory.equals(menu.player.getOpenInventory().getTopInventory()))menu.player.closeInventory();});}
     @EventHandler public void close(InventoryCloseEvent event){var menu=menus.get(event.getPlayer().getUniqueId());if(menu!=null&&menu.inventory.equals(event.getInventory()))release(menu);}
     @EventHandler(priority=EventPriority.LOWEST,ignoreCancelled=true) public void drag(InventoryDragEvent event){var menu=menus.get(event.getWhoClicked().getUniqueId());if(menu!=null&&menu.inventory.equals(event.getInventory()))event.setCancelled(true);}
     @EventHandler public void quit(PlayerQuitEvent event){var menu=menus.get(event.getPlayer().getUniqueId());if(menu!=null)release(menu);}

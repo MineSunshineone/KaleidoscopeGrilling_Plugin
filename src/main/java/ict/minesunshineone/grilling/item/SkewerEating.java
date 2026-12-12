@@ -113,11 +113,11 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         for(LivingEntity actor:trackedActors.values())if(!(actor instanceof Player))reloadEntity(actor);
     }
     private void reloadEntity(LivingEntity actor){
-        actor.getScheduler().runDelayed(plugin,task->{
+        SafeScheduler.runEntityDelayed(plugin,actor,()->{
             if(closed||!actor.isValid()||!Bukkit.isOwnedByCurrentRegion(actor))return;
             if(actor instanceof Player player){var inventory=player.getInventory();for(int slot=0;slot<inventory.getSize();slot++)hydrate(inventory.getItem(slot));}
             else if(actor.getEquipment()!=null){var equipment=actor.getEquipment();var main=equipment.getItemInMainHand();if(hydrate(main))equipment.setItemInMainHand(main);var off=equipment.getItemInOffHand();if(hydrate(off))equipment.setItemInOffHand(off);}
-        },null,1L);
+        },1L);
     }
     public void bindClock(ConcurrentMap<UUID,Integer> clock){this.clock=clock;}
     public void installSounds(){soundPackets=GrillSoundPackets.bind();soundHooks=new NativeSkewerSound(error->plugin.getLogger().log(java.util.logging.Level.SEVERE,"Skewer sound callback failed",error));}
@@ -199,15 +199,15 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
             state.sound=new SkewerEatingSound(plugin,state.actor,state.selected,soundPackets,soundHooks);
         }catch(RuntimeException error){plugin.getLogger().log(java.util.logging.Level.SEVERE,"Cannot start skewer eating sound",error);}
         if(closed){if(clock!=null)clock.remove(actor.getUniqueId());stop(actor);if(state.sound!=null)state.sound.close();return 0;}
-        try{state.task=actor.getScheduler().runAtFixedRate(plugin,task->{
+        state.task=SafeScheduler.runEntityAtFixedRate(plugin,actor,task->{
             if(using.get(state.id)!=state){retired(state);task.cancel();return;}
             if(closed||!state.active||!actor.hasActiveItem()||!state.token.equals(token(actor.getActiveItem()))){stop(actor);task.cancel();return;}
             if(!animationsEnabled()){actor.clearActiveItem();stop(actor);task.cancel();return;}
             try{if(state.sound!=null)state.sound.tick();}catch(RuntimeException error){if(state.sound!=null)state.sound.close();state.sound=null;if(!state.reported){state.reported=true;plugin.getLogger().log(java.util.logging.Level.SEVERE,"Skewer sound presentation failed; food use continues",error);}}
             try{state.actor.sendActionBar(state.hud.render(actor.getActiveItemUsedTime(),state.selected.ticks,actor.getWorld().getGameTime()));state.hudShown=true;}
             catch(RuntimeException error){if(!state.reported){state.reported=true;plugin.getLogger().log(java.util.logging.Level.SEVERE,"Skewer use presentation failed; food use continues",error);}}
-        },()->retired(state),1,1);}catch(org.bukkit.plugin.IllegalPluginAccessException disabled){if(!closed)throw disabled;return 0;}
-        if(state.task==null)retired(state);else if(!state.active||closed)state.task.cancel();return ticks;
+        },()->retired(state),1,1);
+        if(state.task==null){retired(state);if(!plugin.isEnabled())return 0;}else if(!state.active||closed)state.task.cancel();return ticks;
     }
     public void beforeRelease(LivingEntity actor){
         if(closed||!animationsEnabled()||!Bukkit.isOwnedByCurrentRegion(actor)||!actor.hasActiveItem()||!checkpoint(actor.getActiveItem(),actor.getActiveItemUsedTime()))return;

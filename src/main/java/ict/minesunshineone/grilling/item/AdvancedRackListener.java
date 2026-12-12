@@ -6,6 +6,7 @@ import ict.minesunshineone.grilling.block.entity.AdvancedRackMenuView;
 import ict.minesunshineone.grilling.block.entity.AdvancedRackTransactions;
 import ict.minesunshineone.grilling.recipe.AdvancedRackMenuLayout;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
@@ -35,7 +36,7 @@ public final class AdvancedRackListener implements Listener {
         }
         int slot=rack.logicalSlot(event.getInventory(),raw);
         if(slot<0){event.setCancelled(true);if(event.getInventory().getHolder(false) instanceof AdvancedRackMenuView){
-            if(raw==AdvancedRackMenuLayout.DEPOSIT&&event.getClick()==ClickType.LEFT){var view=event.getView();player.getScheduler().run(plugin,task->{if(player.getOpenInventory()==view&&allowed(rack,player))AdvancedRackTransactions.deposit(player,rack);},null);}
+            if(raw==AdvancedRackMenuLayout.DEPOSIT&&event.getClick()==ClickType.LEFT){var view=event.getView();SafeScheduler.runEntity(plugin,player,()->{if(player.getOpenInventory()==view&&allowed(rack,player))AdvancedRackTransactions.deposit(player,rack);});}
             int filter=AdvancedRackMenuLayout.filter(raw);if(filter>=0&&event.getCursor().isEmpty()&&(event.getClick()==ClickType.LEFT||event.getClick()==ClickType.RIGHT))rack.clearFilter(filter);
         }return;}
         ItemStack incoming=switch(event.getAction()) {
@@ -56,6 +57,6 @@ public final class AdvancedRackListener implements Listener {
         var block=event.getBlock();var state=CraftEngineBlocks.getCustomBlockState(block);if(state==null||!state.owner().value().id().asString().equals(AdvancedRackData.ID))return;
         var rack=OilPressApi.controller(block.getLocation(),AdvancedRackController.class);if(rack==null)return;
         rack.suppressDrops(!event.isDropItems()||event.getPlayer().getGameMode()==GameMode.CREATIVE);
-        Bukkit.getRegionScheduler().run(plugin,block.getLocation(),task->rack.suppressDrops(false));
+        SafeScheduler.runRegion(plugin,block.getLocation(),()->rack.suppressDrops(false));
     }
 }

@@ -4,6 +4,7 @@ import ict.minesunshineone.grilling.item.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
 import net.momirealms.craftengine.bukkit.api.event.FurnitureBreakEvent;
 import net.momirealms.craftengine.bukkit.entity.furniture.BukkitFurniture;
@@ -130,7 +131,7 @@ public final class SkewerBookController extends FurnitureController {
     private void bindSupport(boolean render,long delay){
         if(!loaded||!plugin.isEnabled())return;long generation=lifecycle;var entity=(org.bukkit.entity.Entity)furniture.metaDataEntity.platformEntity();var pending=new Pending(generation);var previous=binding.getAndSet(pending);if(previous!=null)previous.cancel();
         try{
-            pending.task=entity.getScheduler().runDelayed(plugin,task->{
+            pending.task=SafeScheduler.runEntityDelayed(plugin,entity,()->{
                 if(!binding.compareAndSet(pending,null)||generation!=lifecycle||!loaded||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(entity)||!furniture.isValid())return;
                 try{
                 if(net.momirealms.craftengine.core.plugin.CraftEngine.instance().isReloading()||((BukkitFurniture)furniture).isMoving()){bindSupport(render,20);return;}
@@ -146,7 +147,7 @@ public final class SkewerBookController extends FurnitureController {
         var watch=supportWatch;if(generation!=lifecycle||!loaded||!plugin.isEnabled()||watch==null||!watch.live())return;
         if(delay==0&&Bukkit.isOwnedByCurrentRegion(entity)){try{checkSupport(entity,generation);}catch(RuntimeException error){reportSupport(error,generation);}return;}
         if(queued.get()!=null)return;var pending=new Pending(generation);if(!queued.compareAndSet(null,pending))return;
-        try{pending.task=entity.getScheduler().runDelayed(plugin,task->{if(queued.compareAndSet(pending,null)&&generation==lifecycle)try{checkSupport(entity,generation);}catch(RuntimeException error){reportSupport(error,generation);}},()->queued.compareAndSet(pending,null),Math.max(1,delay));if(pending.task==null||generation!=lifecycle||queued.get()!=pending){queued.compareAndSet(pending,null);pending.cancel();}}
+        try{pending.task=SafeScheduler.runEntityDelayed(plugin,entity,()->{if(queued.compareAndSet(pending,null)&&generation==lifecycle)try{checkSupport(entity,generation);}catch(RuntimeException error){reportSupport(error,generation);}},()->queued.compareAndSet(pending,null),Math.max(1,delay));if(pending.task==null||generation!=lifecycle||queued.get()!=pending){queued.compareAndSet(pending,null);pending.cancel();}}
         catch(RuntimeException error){queued.compareAndSet(pending,null);reportSupport(error,generation);}
     }
     private boolean supportLive(org.bukkit.entity.Entity entity,long generation,BookSupportIndex.Watch watch){return generation==lifecycle&&loaded&&plugin.isEnabled()&&supportWatch==watch&&watch.live()&&Bukkit.isOwnedByCurrentRegion(entity)&&furniture.isValid();}
@@ -160,13 +161,12 @@ public final class SkewerBookController extends FurnitureController {
         if(Bukkit.isOwnedByCurrentRegion(support)){
             try{finishSupport(entity,sample,sturdy(support,address.face()));}catch(RuntimeException error){reportSupport(error,generation);}finally{reading.compareAndSet(sample,null);}return;
         }
-        try{Bukkit.getRegionScheduler().run(plugin,support,task->{
+        if(!SafeScheduler.runRegion(plugin,support,()->{
             if(generation!=lifecycle||!plugin.isEnabled()||!watch.live()){reading.compareAndSet(sample,null);return;}
             Boolean survives=null;try{if(support.getWorld().isChunkLoaded(address.supportX()>>4,address.supportZ()>>4)&&Bukkit.isOwnedByCurrentRegion(support))survives=sturdy(support,address.face());}catch(RuntimeException error){reportSupport(error,generation);}
             Boolean answer=survives;
-            try{entity.getScheduler().run(plugin,ignored->{if(reading.get()!=sample)return;try{if(answer!=null)finishSupport(entity,sample,answer);}catch(RuntimeException error){reportSupport(error,generation);}finally{reading.compareAndSet(sample,null);}},()->reading.compareAndSet(sample,null));}
-            catch(RuntimeException error){reading.compareAndSet(sample,null);reportSupport(error,generation);}
-        });}catch(RuntimeException error){reading.compareAndSet(sample,null);reportSupport(error,generation);}
+            if(!SafeScheduler.runEntity(plugin,entity,()->{if(reading.get()!=sample)return;try{if(answer!=null)finishSupport(entity,sample,answer);}catch(RuntimeException error){reportSupport(error,generation);}finally{reading.compareAndSet(sample,null);}},()->reading.compareAndSet(sample,null))){reading.compareAndSet(sample,null);}
+        })){reading.compareAndSet(sample,null);}
     }
     private void finishSupport(org.bukkit.entity.Entity entity,Read sample,boolean survives){
         if(!supportLive(entity,sample.generation(),sample.watch())||!sample.origin().equals(location()))return;

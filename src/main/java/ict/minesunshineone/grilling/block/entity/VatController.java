@@ -137,12 +137,12 @@ public final class VatController extends WorkstationController {
     }
     @Override protected void saveProcess(CompoundTag data) {
         data.putString("fluid", tank.fluid()); data.putInt("fluid_amount", tank.amount());
-        if (template != null) data.putString("vat_template", Base64.getEncoder().encodeToString(template.serializeAsBytes()));
+        if (template != null) data.putString("vat_template", Items.encodeBytes(template));
     }
     @Override protected void loadProcess(CompoundTag data) {
         boolean legacy = !data.containsKey("fluid_amount"); String fluid = data.getString("fluid", "");
         tank.restore(legacy ? VatData.legacyFluid(fluid) : fluid, legacy ? Math.clamp(data.getInt("buckets", 0), 0, 8) * 1000 : data.getInt("fluid_amount", 0));
-        if (data.containsKey("vat_template")) { template = ItemStack.deserializeBytes(Base64.getDecoder().decode(data.getString("vat_template"))); VatData.read(template); }
+        if (data.containsKey("vat_template")) { template = Items.decodeBytes(data.getString("vat_template")); VatData.read(template); }
         initialized = true; dirty = true;
     }
 }

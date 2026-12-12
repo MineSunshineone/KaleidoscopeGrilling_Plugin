@@ -7,7 +7,6 @@ import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerDataFood;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -60,16 +59,22 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         }
     }
 
-    private record FurnaceScope(Object menu, Object nativeStack, ItemStack before, ItemStack heated, Location location) { }
+    private record FurnaceScope(StorageBridge bridge, Object menu, Object nativeStack, ItemStack before, ItemStack heated, Location location) { }
+
+    public interface StorageBridge extends AutoCloseable {
+        Location furnaceLocation(Object menu);
+
+        ItemStack readFurnaceResult(Object menu);
+
+        Object replaceFurnaceResult(Object menu, ItemStack heated);
+
+        void restoreFurnaceResult(Object menu, Object expectedNative, ItemStack before, ItemStack heated);
+    }
 
     private final KaleidoscopeGrillingPlugin plugin;
     private final Map<UUID, Watch> watching = new ConcurrentHashMap<>();
     private final ThreadLocal<Set<Object>> furnaceScopes = ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
-    private final Method furnaceLocationMethod;
-    private final Method readResultMethod;
-    private final Method replaceResultMethod;
-    private final Method restoreResultMethod;
-    private AutoCloseable bridge;
+    private StorageBridge bridge;
     private volatile HotFoodBadge badge;
     private final MachineHud machineHud;
     private volatile boolean closed;
@@ -85,15 +90,6 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
     public HotFoodMaintenance(KaleidoscopeGrillingPlugin plugin) {
         this.plugin = plugin;
         this.machineHud = new MachineHud(plugin);
-        try {
-            Class<?> compat = Class.forName(STORAGE_COMPAT);
-            this.furnaceLocationMethod = compat.getMethod("furnaceLocation", Object.class);
-            this.readResultMethod = compat.getMethod("readFurnaceResult", Object.class);
-            this.replaceResultMethod = compat.getMethod("replaceFurnaceResult", Object.class, ItemStack.class);
-            this.restoreResultMethod = compat.getMethod("restoreFurnaceResult", Object.class, Object.class, ItemStack.class, ItemStack.class);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Native furnace slot API changed", error);
-        }
     }
 
     public void install() {
@@ -104,20 +100,20 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
                     this.plugin.isEnabled() && this.plugin.getConfig().getBoolean("hot-food.smelted-food", false)
                             ? handle(action, values)
                             : null;
-            this.bridge = (AutoCloseable) ctor.newInstance(callback);
+            this.bridge = (StorageBridge) ctor.newInstance(callback);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot install HotFoodStorageBridgeCompat", error);
         }
         this.badge = new HotFoodBadge(this.plugin);
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.getScheduler().run(this.plugin, task -> watch(player), null);
+            SafeScheduler.runEntity(this.plugin, player, () -> watch(player));
         }
         for (World world : Bukkit.getWorlds()) {
             for (Chunk chunk : world.getLoadedChunks()) {
                 int x = chunk.getX();
                 int z = chunk.getZ();
-                Bukkit.getRegionScheduler().execute(this.plugin, world, x, z, () -> {
+                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
                     if (!world.isChunkLoaded(x, z)) {
                         return;
                     }
@@ -144,7 +140,7 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         if (previous != null && previous.task != null) {
             previous.task.cancel();
         }
-        value.task = entity.getScheduler().runAtFixedRate(this.plugin, task -> {
+        value.task = SafeScheduler.runEntityAtFixedRate(this.plugin, entity, task -> {
             if (this.closed || this.watching.get(entity.getUniqueId()) != value) {
                 task.cancel();
                 return;
@@ -218,7 +214,7 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
     private void restart(Player player) {
         this.badge.forget(player);
         this.machineHud.restart(player);
-        player.getScheduler().run(this.plugin, task -> {
+        SafeScheduler.runEntity(this.plugin, player, () -> {
             if (Bukkit.getPlayer(player.getUniqueId()) != player) {
                 return;
             }
@@ -227,7 +223,7 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
                 previous.task.cancel();
             }
             watch(player);
-        }, null);
+        });
     }
 
     @EventHandler
@@ -363,7 +359,7 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
             event.setCurrentItem(merged.target());
             player.setItemOnCursor(merged.carried());
             player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.3f, 1.0f);
-            player.getScheduler().run(this.plugin, task -> player.updateInventory(), null);
+            SafeScheduler.runEntity(this.plugin, player, player::updateInventory);
         } catch (IllegalArgumentException | ArithmeticException invalid) {
             event.setCancelled(true);
             player.sendActionBar(Component.text("物品数据无法合并，已保留两组物品"));
@@ -384,16 +380,20 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
             if (this.closed || !this.plugin.getConfig().getBoolean("hot-food.smelted-food", false)) {
                 return null;
             }
+            StorageBridge activeBridge = this.bridge;
+            if (activeBridge == null) {
+                return null;
+            }
             Object menu = values[0];
             Player player = (Player) values[1];
             if (!Bukkit.isOwnedByCurrentRegion(player) || this.furnaceScopes.get().contains(menu)) {
                 return null;
             }
-            Location location = (Location) this.furnaceLocationMethod.invoke(null, menu);
+            Location location = activeBridge.furnaceLocation(menu);
             if (!owned(location, player)) {
                 return null;
             }
-            ItemStack before = (ItemStack) this.readResultMethod.invoke(null, menu);
+            ItemStack before = activeBridge.readFurnaceResult(menu);
             if (!SkewerDataFood.edible(before)) {
                 return null;
             }
@@ -403,11 +403,11 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
             }
             ItemStack heated = before.clone();
             HotFoodData.heat(heated, player.getWorld().getGameTime() + seconds * 20L);
-            Object nativeStack = this.replaceResultMethod.invoke(null, menu, heated);
-            FurnaceScope scope = new FurnaceScope(menu, nativeStack, before, heated.clone(), location);
+            Object nativeStack = activeBridge.replaceFurnaceResult(menu, heated);
+            FurnaceScope scope = new FurnaceScope(activeBridge, menu, nativeStack, before, heated.clone(), location);
             this.furnaceScopes.get().add(menu);
             return scope;
-        } catch (ReflectiveOperationException | RuntimeException error) {
+        } catch (RuntimeException error) {
             this.plugin.getLogger().log(Level.SEVERE, "Furnace heat scope failed", error);
             return null;
         }
@@ -422,10 +422,7 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
         if (Bukkit.isOwnedByCurrentRegion(scope.location)) {
             restore(scope);
         } else {
-            Plugin owner = Bukkit.getPluginManager().getPlugin("CraftEngine");
-            if (owner != null && owner.isEnabled()) {
-                Bukkit.getRegionScheduler().execute(owner, scope.location, () -> restore(scope));
-            }
+            SafeScheduler.runRegion(Bukkit.getPluginManager().getPlugin("CraftEngine"), scope.location, () -> restore(scope));
         }
     }
 
@@ -434,8 +431,8 @@ public final class HotFoodMaintenance implements Listener, AutoCloseable {
             return;
         }
         try {
-            this.restoreResultMethod.invoke(null, scope.menu, scope.nativeStack, scope.before, scope.heated);
-        } catch (ReflectiveOperationException error) {
+            scope.bridge.restoreFurnaceResult(scope.menu, scope.nativeStack, scope.before, scope.heated);
+        } catch (RuntimeException error) {
             this.plugin.getLogger().log(Level.SEVERE, "Failed to restore furnace result", error);
         }
     }

@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.bukkit.TreeType;
 
 /** Multi-version (Paper + Folia) native tree capture bridge. */
-public final class NativeTreeCaptureCompat {
+public final class NativeTreeCaptureCompat implements NativeTreeCapture.Compat {
     private static final MethodHandle WRITE;
     private static final ThreadLocal<TreeType> TREE_TYPE_RT;
     private static final Field TREE_TYPE_STATIC;
@@ -45,13 +45,15 @@ public final class NativeTreeCaptureCompat {
         }
     }
 
-    private NativeTreeCaptureCompat() { }
+    public NativeTreeCaptureCompat() { }
 
-    public static boolean active(Object level) {
+    @Override
+    public boolean active(Object level) {
         return CapturedBlockWrite.activeStates(level) != null;
     }
 
-    public static boolean propose(Object level, List<NativeTreeCapture.Change> changes, BooleanSupplier valid) {
+    @Override
+    public boolean propose(Object level, List<NativeTreeCapture.Change> changes, BooleanSupplier valid) {
         try {
             Map<Object, Object> states = CapturedBlockWrite.activeStates(level);
             if (states == null) {

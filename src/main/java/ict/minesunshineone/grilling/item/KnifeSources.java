@@ -56,7 +56,6 @@ public final class KnifeSources extends RetainingSectionParser implements Listen
     private volatile boolean closed;
     public KnifeSources(AddonPlugin plugin) {
         this.plugin=plugin;activation=plugin.activation();
-        if(!CraftEngine.instance().packManager().registerConfigSectionParser(this))throw new IllegalStateException("Knife source parser already registered");
         Bukkit.getPluginManager().registerEvents(this,plugin);
     }
     @Override public Key type(){return Key.of("kaleidoscope_grilling:knife_sources");}
@@ -149,5 +148,5 @@ public final class KnifeSources extends RetainingSectionParser implements Listen
         if(output!=null&&!output.isEmpty()&&active(rules)&&generation==plugin.contentGeneration())event.getDrops().add(output);
     }
     private static boolean loot(Location point){return Bukkit.isOwnedByCurrentRegion(point)&&point.getWorld().isChunkLoaded(point.getBlockX()>>4,point.getBlockZ()>>4)&&net.kaleidoscope.lib.compat.GameRuleCompat.mobDrops(point.getWorld());}
-    @Override public void close(){closed=true;profile=null;hands.clear();CraftEngine.instance().packManager().unregisterConfigSectionParser(type().asString());}
+    @Override public void close(){closed=true;profile=null;hands.clear();}
 }

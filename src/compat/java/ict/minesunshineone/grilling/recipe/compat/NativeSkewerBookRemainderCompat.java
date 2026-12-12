@@ -1,11 +1,8 @@
 package ict.minesunshineone.grilling.recipe.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.BridgeBytecode;
@@ -13,17 +10,9 @@ import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.minecraft.world.entity.Entity;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.util.Key;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
-import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.is;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.isStatic;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
@@ -34,17 +23,15 @@ public final class NativeSkewerBookRemainderCompat implements AutoCloseable {
     public static final String KEY = "grilling:skewer_book_remainder";
 
     private final ClassLoader serverLoader;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final Function<Object, Object> callback;
     private boolean closed;
 
     public NativeSkewerBookRemainderCompat(Function<Object, Object> callback) {
         this.callback = Objects.requireNonNull(callback, "callback");
         this.serverLoader = Entity.class.getClassLoader();
-        Class<?> helper;
         try {
-            helper = Class.forName(TARGET, false, CraftEngine.class.getClassLoader());
+            Class<?> helper = Class.forName(TARGET, false, CraftEngine.class.getClassLoader());
             Method method = helper.getDeclaredMethod("remainder", Key.class, Object.class);
             if (!Modifier.isStatic(method.getModifiers()) || method.getReturnType() != Object.class) {
                 throw new NoSuchMethodException("Unexpected remainder signature");
@@ -54,39 +41,19 @@ public final class NativeSkewerBookRemainderCompat implements AutoCloseable {
         }
         NativeHookInstaller.bind(this.serverLoader, KEY, this.callback);
         NativeHookRegistry.bind(KEY, this.callback);
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicBoolean installed = new AtomicBoolean();
         try {
-            this.transformer = new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamicType) {
-                            installed.set(true);
-                        }
-                    })
-                    .type(named(TARGET), is(helper.getClassLoader()))
-                    .transform((builder, type, loader, module, domain) -> builder.visit(
+            this.hook = NativeHookInstaller.retransform(
+                    "Native skewer recording remainder",
+                    named(TARGET),
+                    1,
+                    true,
+                    (builder, type, loader, module, domain) -> builder.visit(
                             Advice.to(RemainderAdvice.class, BridgeBytecode.locator(getClass().getClassLoader()))
                                     .on(named("remainder").and(isStatic()).and(takesArguments(Key.class, Object.class)))
-                    ))
-                    .installOn(this.instrumentation);
+                    ));
         } catch (RuntimeException | Error error) {
             unbind();
             throw error;
-        }
-        if (failure.get() != null || !installed.get()) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            unbind();
-            throw new IllegalStateException("Native skewer recording remainder was not installed", failure.get());
         }
     }
 
@@ -102,9 +69,7 @@ public final class NativeSkewerBookRemainderCompat implements AutoCloseable {
         }
         this.closed = true;
         unbind();
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Native skewer recording remainder reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class RemainderAdvice {

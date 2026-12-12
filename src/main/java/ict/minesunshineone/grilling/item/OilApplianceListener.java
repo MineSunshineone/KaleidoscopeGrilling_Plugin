@@ -3,6 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.api.OilPressApi;
 import ict.minesunshineone.grilling.block.entity.*;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockAttemptPlaceEvent;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -50,8 +51,8 @@ public final class OilApplianceListener implements Listener {
             // The portable vat is produced by its controller, outside the normal CE loot table.
             // Apply the same native tool check before that controller can return a filled item.
             vat.suppressDrops(suppress||state==null||!BlockStateUtils.isCorrectTool(state,ItemStackUtils.wrap(event.getPlayer().getInventory().getItemInMainHand())));
-            Bukkit.getRegionScheduler().run(plugin, location, task -> vat.suppressDrops(false));
+            SafeScheduler.runRegion(plugin, location, () -> vat.suppressDrops(false));
         }
-        if (press != null) { press.suppressDrops(suppress); Bukkit.getRegionScheduler().run(plugin, location, task -> press.suppressDrops(false)); }
+        if (press != null) { press.suppressDrops(suppress); SafeScheduler.runRegion(plugin, location, () -> press.suppressDrops(false)); }
     }
 }

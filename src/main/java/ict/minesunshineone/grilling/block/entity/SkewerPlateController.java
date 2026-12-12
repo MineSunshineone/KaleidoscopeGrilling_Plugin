@@ -7,6 +7,7 @@ import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
 import ict.minesunshineone.grilling.item.GrillingItemComponents;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.item.Item;
@@ -93,10 +94,10 @@ public final class SkewerPlateController extends WorkstationController {
         }
         inputs.clear();
     }
-    @Override protected void saveProcess(CompoundTag data) { if (template != null) data.putString("plate_template", Base64.getEncoder().encodeToString(template.serializeAsBytes())); }
+    @Override protected void saveProcess(CompoundTag data) { if (template != null) data.putString("plate_template", Items.encodeBytes(template)); }
     @Override protected void loadProcess(CompoundTag data) {
         if (data.containsKey("plate_template")) {
-            template = ItemStack.deserializeBytes(Base64.getDecoder().decode(data.getString("plate_template")));
+            template = Items.decodeBytes(data.getString("plate_template"));
             if (!SkewerPlateData.plate(template) || template.getAmount() != 1) throw new IllegalArgumentException("Invalid plate template");
             GrillingItemComponents.unsetContainer(template);
         }

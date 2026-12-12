@@ -3,6 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.block.entity.SeasoningBottleController;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -33,8 +34,8 @@ public final class SeasoningListener implements Listener {
             if (stack != null && SeasoningData.bottle(stack)) { SeasoningData.refresh(stack, plugin); inventory.setItem(slot, stack); }
         }
     }
-    @EventHandler public void reload(CraftEngineReloadEvent event) { for (var player : Bukkit.getOnlinePlayers()) player.getScheduler().run(plugin, task -> hydrate(player), null); }
-    @EventHandler public void join(PlayerJoinEvent event) { event.getPlayer().getScheduler().run(plugin, task -> hydrate(event.getPlayer()), null); }
+    @EventHandler public void reload(CraftEngineReloadEvent event) { for (var player : Bukkit.getOnlinePlayers()) SafeScheduler.runEntity(plugin, player, () -> hydrate(player)); }
+    @EventHandler public void join(PlayerJoinEvent event) { SafeScheduler.runEntity(plugin, event.getPlayer(), () -> hydrate(event.getPlayer())); }
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void finish(PlayerItemConsumeEvent event) {
         var item = event.getItem();

@@ -1,13 +1,10 @@
 package ict.minesunshineone.grilling.item.compat;
 
 import ict.minesunshineone.grilling.item.AdvancedRackFeedback;
-import java.lang.instrument.Instrumentation;
+import ict.minesunshineone.grilling.item.HotFoodMaintenance;
 import java.lang.reflect.Field;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -20,12 +17,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.inventory.CraftContainer;
 import org.bukkit.entity.Player;
@@ -40,7 +32,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
  * Multi-version (1.21.1-26.3) native inventory/furnace hook using EntityClassResolver.containerClickType()
  * (ContainerInput / ClickType) and NativeHookRegistry.
  */
-public final class HotFoodStorageBridgeCompat implements AutoCloseable {
+public final class HotFoodStorageBridgeCompat implements HotFoodMaintenance.StorageBridge {
     public static final String KEY = "grilling:hot_food_storage";
 
     private static final Field FURNACE_CONTAINER;
@@ -55,8 +47,7 @@ public final class HotFoodStorageBridgeCompat implements AutoCloseable {
     }
 
     private final ClassLoader serverLoader;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final BiFunction<String, Object[], Object> callback;
     private boolean closed;
 
@@ -77,51 +68,30 @@ public final class HotFoodStorageBridgeCompat implements AutoCloseable {
             throw new IllegalStateException("Native furnace transfer methods changed", error);
         }
         NativeHookInstaller.bind(this.serverLoader, KEY, this.callback);
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> transformed = ConcurrentHashMap.newKeySet();
         try {
-            this.transformer = new AgentBuilder.Default()
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamicType) {
-                            transformed.add(type.getName());
-                        }
-                    })
-                    .type(namedOneOf(
+            this.hook = NativeHookInstaller.retransform(
+                    "Native inventory",
+                    namedOneOf(
                             AbstractContainerMenu.class.getName(),
                             AbstractFurnaceMenu.class.getName(),
                             CraftContainer.class.getName()
-                    ))
-                    .transform((builder, type, loader, module, domain) -> type.getName().endsWith("CraftContainer")
+                    ),
+                    3,
+                    (builder, type, loader, module, domain) -> type.getName().endsWith("CraftContainer")
                             ? builder.visit(Advice.to(RackValidity.class).on(named("stillValid").and(takesArguments(1))))
                             : (type.getName().endsWith("AbstractFurnaceMenu")
                                     ? builder.visit(Advice.to(QuickMoveAdvice.class).on(named("quickMoveStack").and(takesArguments(2))))
                                     : builder.visit(Advice.to(ClickAdvice.class).on(named("clicked").and(takesArguments(4))))
-                                            .visit(Advice.to(RackAdvice.class).on(named("clicked").and(takesArguments(4))))))
-                    .installOn(this.instrumentation);
+                                            .visit(Advice.to(RackAdvice.class).on(named("clicked").and(takesArguments(4))))));
         } catch (RuntimeException | Error error) {
             NativeHookInstaller.unbind(this.serverLoader, KEY, this.callback);
             AdvancedRackFeedback.clear();
             throw error;
         }
-        if (failure.get() != null || transformed.size() != 3) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            NativeHookInstaller.unbind(this.serverLoader, KEY, this.callback);
-            AdvancedRackFeedback.clear();
-            throw new IllegalStateException("Native inventory advice incomplete: " + transformed, failure.get());
-        }
     }
 
-    public static Location furnaceLocation(Object menu) {
+    @Override
+    public Location furnaceLocation(Object menu) {
         if (!(menu instanceof AbstractFurnaceMenu furnace)) {
             return null;
         }
@@ -136,19 +106,22 @@ public final class HotFoodStorageBridgeCompat implements AutoCloseable {
         }
     }
 
-    public static ItemStack readFurnaceResult(Object menu) {
+    @Override
+    public ItemStack readFurnaceResult(Object menu) {
         Slot slot = ((AbstractFurnaceMenu) menu).getSlot(2);
         return ItemCompat.asBukkitCopy(slot.getItem());
     }
 
-    public static Object replaceFurnaceResult(Object menu, ItemStack heated) {
+    @Override
+    public Object replaceFurnaceResult(Object menu, ItemStack heated) {
         Slot slot = ((AbstractFurnaceMenu) menu).getSlot(2);
         net.minecraft.world.item.ItemStack nativeStack = (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(heated);
         slot.set(nativeStack);
         return nativeStack;
     }
 
-    public static void restoreFurnaceResult(Object menu, Object expectedNative, ItemStack before, ItemStack heated) {
+    @Override
+    public void restoreFurnaceResult(Object menu, Object expectedNative, ItemStack before, ItemStack heated) {
         Slot slot = ((AbstractFurnaceMenu) menu).getSlot(2);
         net.minecraft.world.item.ItemStack current = slot.getItem();
         if (current != expectedNative) {
@@ -170,9 +143,7 @@ public final class HotFoodStorageBridgeCompat implements AutoCloseable {
         this.closed = true;
         NativeHookInstaller.unbind(this.serverLoader, KEY, this.callback);
         AdvancedRackFeedback.clear();
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Furnace heat reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class ClickAdvice {

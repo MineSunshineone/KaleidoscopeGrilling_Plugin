@@ -1,7 +1,6 @@
 package ict.minesunshineone.grilling.block.entity.compat;
 
 import ict.minesunshineone.grilling.block.entity.BookSupportIndex;
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -9,7 +8,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ObjLongConsumer;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.core.BlockPos;
@@ -17,14 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.redstone.NeighborUpdater;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.isStatic;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
@@ -38,8 +29,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 public final class NativeBookSupportCompat implements AutoCloseable {
     private static final String TARGET = NeighborUpdater.class.getName();
 
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final Field callbacks;
     private final Field worlds;
     private final AtomicBoolean installed;
@@ -83,47 +73,24 @@ public final class NativeBookSupportCompat implements AutoCloseable {
             }
             throw error;
         }
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicBoolean changed = new AtomicBoolean();
         Class<?> adviceClass = posArgIndex == 2 ? ShapeAdviceArg2.class : ShapeAdviceArg3.class;
         try {
-            this.transformer = new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamic) {
-                            changed.set(true);
-                        }
-                    })
-                    .type(named(TARGET))
-                    .transform((builder, type, loader, module, domain) -> builder.visit(
-                            Advice.to(adviceClass).on(named("executeShapeUpdate").and(isStatic()).and(takesArguments(7)))))
-                    .installOn(this.instrumentation);
+            this.hook = NativeHookInstaller.retransform(
+                    "Book support native",
+                    named(TARGET),
+                    1,
+                    true,
+                    (builder, type, loader, module, domain) -> builder.visit(
+                            Advice.to(adviceClass).on(named("executeShapeUpdate").and(isStatic()).and(takesArguments(7)))));
         } catch (RuntimeException | Error error) {
             clear();
             throw error;
-        }
-        if (failure.get() != null || !changed.get()) {
-            try {
-                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            } finally {
-                clear();
-            }
-            throw new IllegalStateException("Book support native hook failed", failure.get());
         }
         try {
             this.callbacks.set(null, this.handlers);
         } catch (ReflectiveOperationException error) {
             try {
-                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+                this.hook.close();
             } finally {
                 clear();
             }
@@ -180,8 +147,6 @@ public final class NativeBookSupportCompat implements AutoCloseable {
         }
         this.closed = true;
         clear();
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Could not restore native neighbor support");
-        }
+        this.hook.close();
     }
 }

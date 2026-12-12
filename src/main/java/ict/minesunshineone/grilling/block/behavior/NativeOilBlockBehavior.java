@@ -1,5 +1,6 @@
 package ict.minesunshineone.grilling.block.behavior;
 
+import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.*;
 import net.momirealms.craftengine.core.block.*;
@@ -22,7 +23,7 @@ public final class NativeOilBlockBehavior extends BukkitBlockBehavior implements
     private final KaleidoscopeGrillingPlugin plugin;
     private static final MethodHandle SOURCE;
     private static final Class<?> DUMMY;
-    static{try{SOURCE=MethodHandles.publicLookup().unreflect(Class.forName("net.minecraft.world.level.material.FluidState").getMethod("isSource")).asType(MethodType.methodType(boolean.class,Object.class));Class<?> dummy;try{dummy=Class.forName("org.bukkit.craftbukkit.util.DummyLevelAccessor");}catch(ClassNotFoundException legacy){dummy=Class.forName("org.bukkit.craftbukkit.util.DummyGeneratorAccess");}DUMMY=dummy;}catch(ReflectiveOperationException error){throw new ExceptionInInitializerError(error);}}
+    static{try{SOURCE=MethodHandles.publicLookup().unreflect(Class.forName("net.minecraft.world.level.material.FluidState").getMethod("isSource")).asType(MethodType.methodType(boolean.class,Object.class));DUMMY=EntityClassResolver.dummyLevelAccessor();}catch(ReflectiveOperationException error){throw new ExceptionInInitializerError(error);}}
     public NativeOilBlockBehavior(BlockDefinition definition,Supplier<net.momirealms.craftengine.core.item.Item> bucket,KaleidoscopeGrillingPlugin plugin){super(definition);this.bucket=Objects.requireNonNull(bucket);this.plugin=Objects.requireNonNull(plugin);}
     @Override public void initControllerId(int id){ }
     @Override public BlockEntityController createBlockEntityController(BlockEntity entity){return new ict.minesunshineone.grilling.block.entity.NativeOilRecovery(entity,this,plugin.oilParticles());}
@@ -53,7 +54,7 @@ public final class NativeOilBlockBehavior extends BukkitBlockBehavior implements
     }
     @Override public Object pickupBlock(Object block,Object[] args){
         if(!plugin.isEnabled()||!plugin.worldOilsReady())return ItemStackProxy.EMPTY;
-        boolean simulation=DUMMY.isInstance(args[1]);
+        boolean simulation=DUMMY!=null&&DUMMY.isInstance(args[1]);
         if(!simulation&&(!owned(args[1],args[2])||BlockGetterProxy.INSTANCE.getBlockState(args[1],args[2])!=args[3]))return ItemStackProxy.EMPTY;
         var state=BlockStateUtils.getOptionalCustomBlockState(args[3]).orElse(null);
         if(state==null||state.behavior().getFirst(NativeOilBlockBehavior.class)!=this||state.<Integer>get(state.getProperty("level"))!=0)return ItemStackProxy.EMPTY;

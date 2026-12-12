@@ -1,6 +1,7 @@
 package ict.minesunshineone.grilling.api;
 
 import ict.minesunshineone.grilling.block.entity.GrillController;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.*;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.*;
@@ -65,7 +66,7 @@ public final class GrillAutomationApi {
             var key=mapping.getKey();var entry=mapping.getValue();var future=new CompletableFuture<Boolean>();jobs.add(future);entry.pending.add(future);
             Runnable action=()->{entry.pending.remove(future);try{var grill=entry.controller.get();future.complete(ACTIVE.get(key)==entry&&grill!=null&&entry.plugin.isEnabled()&&forceUnlock(entry.at));}catch(RuntimeException error){future.complete(false);}};
             if(ACTIVE.get(key)!=entry){entry.pending.remove(future);future.complete(false);continue;}
-            try{if(Bukkit.isOwnedByCurrentRegion(entry.at))action.run();else Bukkit.getRegionScheduler().run(entry.plugin,entry.at,task->action.run());}catch(RuntimeException error){entry.pending.remove(future);future.complete(false);}
+            if(Bukkit.isOwnedByCurrentRegion(entry.at))action.run();else if(!SafeScheduler.runRegion(entry.plugin,entry.at,action)){entry.pending.remove(future);future.complete(false);}
         }
         return CompletableFuture.allOf(jobs.toArray(CompletableFuture[]::new)).thenApply(nothing->(int)jobs.stream().filter(future->future.getNow(false)).count());
     }

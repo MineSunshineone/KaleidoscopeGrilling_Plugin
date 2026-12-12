@@ -40,15 +40,36 @@ public final class GrillingItemComponents {
             boolean hasConsumeParticles
     ) { }
 
+    public interface Compat {
+        List<ItemStack> getContainer(ItemStack stack);
+
+        void setContainer(ItemStack stack, List<ItemStack> items);
+
+        ItemStack finishUsingItem(LivingEntity actor, ItemStack food);
+
+        ItemStack damageAutomationTool(ItemStack item, LivingEntity actor, org.bukkit.inventory.EquipmentSlot slot);
+
+        int nativeItemId(ItemStack stack);
+    }
+
     private static final String COMPAT_CLASS = "ict.minesunshineone.grilling.item.compat.GrillingComponentsCompat";
-    private static volatile Method getContainerMethod;
-    private static volatile Method setContainerMethod;
-    private static volatile Method finishUsingMethod;
-    private static volatile Method damageToolMethod;
-    private static volatile Method nativeItemIdMethod;
+    private static volatile Compat compat;
     private static final Object SHADOW_NONE;
     private static final MethodHandle SHADOW_SETTER;
     private static final MethodHandle WRAP_BUFFER;
+
+    private static Compat compat() {
+        Compat instance = compat;
+        if (instance == null) {
+            try {
+                instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
+                compat = instance;
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot initialize GrillingComponentsCompat", error);
+            }
+        }
+        return instance;
+    }
 
     static {
         Object none = null;
@@ -147,37 +168,18 @@ public final class GrillingItemComponents {
         return DataComponentCompat.hasComponent(stack, DataComponentKeys.CONTAINER);
     }
 
-    @SuppressWarnings("unchecked")
     public static List<ItemStack> getContainer(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        try {
-            Method method = getContainerMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("getContainer", ItemStack.class);
-                getContainerMethod = method;
-            }
-            return (List<ItemStack>) method.invoke(null, stack);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot read item container contents", error);
-        }
+        return compat().getContainer(stack);
     }
 
     public static void setContainer(ItemStack stack, List<ItemStack> items) {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        try {
-            Method method = setContainerMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("setContainer", ItemStack.class, List.class);
-                setContainerMethod = method;
-            }
-            method.invoke(null, stack, items);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot write item container contents", error);
-        }
+        compat().setContainer(stack, items);
     }
 
     public static void unsetContainer(ItemStack stack) {
@@ -190,45 +192,18 @@ public final class GrillingItemComponents {
     }
 
     public static ItemStack finishUsingItem(LivingEntity actor, ItemStack food) {
-        try {
-            Method method = finishUsingMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("finishUsingItem", LivingEntity.class, ItemStack.class);
-                finishUsingMethod = method;
-            }
-            return (ItemStack) method.invoke(null, actor, food);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Failed to consume plated skewer", error);
-        }
+        return compat().finishUsingItem(actor, food);
     }
 
     public static ItemStack damageAutomationTool(ItemStack item, LivingEntity actor, org.bukkit.inventory.EquipmentSlot slot) {
-        try {
-            Method method = damageToolMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("damageAutomationTool", ItemStack.class, LivingEntity.class, org.bukkit.inventory.EquipmentSlot.class);
-                damageToolMethod = method;
-            }
-            return (ItemStack) method.invoke(null, item, actor, slot);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Failed to damage automation tool", error);
-        }
+        return compat().damageAutomationTool(item, actor, slot);
     }
 
     public static int nativeItemId(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return -1;
         }
-        try {
-            Method method = nativeItemIdMethod;
-            if (method == null) {
-                method = Class.forName(COMPAT_CLASS).getMethod("nativeItemId", ItemStack.class);
-                nativeItemIdMethod = method;
-            }
-            return (int) method.invoke(null, stack);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Failed to resolve native item id", error);
-        }
+        return compat().nativeItemId(stack);
     }
 
     public static CustomModelDataSnapshot getCustomModelData(ItemStack stack) {

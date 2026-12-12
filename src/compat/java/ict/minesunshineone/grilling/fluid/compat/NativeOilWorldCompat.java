@@ -11,10 +11,12 @@ import net.minecraft.world.level.material.Fluid;
 
 /**
  * Version-adaptive native oil registry & physics coordinator (MC 1.21.1-26.3).
- * Selects EntityFluidInteraction (26.3+) or fluidHeight/fluidOnEyes (1.21.1-26.2) lazily at runtime.
+ * Selects EntityFluidInteraction$CurrentAccumulator (26.3+), EntityFluidInteraction trackerByFluid (26.1-26.2),
+ * or fluidHeight/fluidOnEyes (1.21.1-1.21.11) lazily at runtime.
  */
 public final class NativeOilWorldCompat {
     private static final String PHYSICS_26_3 = "ict.minesunshineone.grilling.fluid.compat.NativeOilEntityPhysics26_3";
+    private static final String PHYSICS_26_1 = "ict.minesunshineone.grilling.fluid.compat.NativeOilEntityPhysics26_1";
 
     private final Map<String, NativeOilRegistry.Pair> pairs;
     private NativeOilPhysicsHandle physics;
@@ -53,12 +55,19 @@ public final class NativeOilWorldCompat {
         if (this.physics != null) {
             throw new IllegalStateException("Native oil entity physics is already installed");
         }
-        if (EntityClassResolver.resolveOptional("net.minecraft.world.entity.EntityFluidInteraction") != null) {
+        if (EntityClassResolver.resolveOptional("net.minecraft.world.entity.EntityFluidInteraction$CurrentAccumulator") != null) {
             try {
                 Class<?> type = Class.forName(PHYSICS_26_3, true, NativeOilWorldCompat.class.getClassLoader());
                 this.physics = (NativeOilPhysicsHandle) type.getConstructor(Map.class).newInstance(this.pairs);
             } catch (ReflectiveOperationException error) {
                 throw new IllegalStateException("Cannot install MC 26.3 native oil entity physics", error);
+            }
+        } else if (EntityClassResolver.resolveOptional("net.minecraft.world.entity.EntityFluidInteraction") != null) {
+            try {
+                Class<?> type = Class.forName(PHYSICS_26_1, true, NativeOilWorldCompat.class.getClassLoader());
+                this.physics = (NativeOilPhysicsHandle) type.getConstructor(Map.class).newInstance(this.pairs);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot install MC 26.1-26.2 native oil entity physics", error);
             }
         } else {
             this.physics = new NativeOilEntityPhysicsLegacy(this.pairs);

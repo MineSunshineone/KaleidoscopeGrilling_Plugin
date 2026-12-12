@@ -38,6 +38,7 @@ public final class GrillingShapes implements Listener,AutoCloseable {
         @Override public Object getShape(Object block,Object state,Object level,Object pos,Object context) {return outline(state);}
         @Override public Object getCollisionShape(Object block,Object state,Object level,Object pos,Object context) {
             if(!leaves)return collision==null?outline(state):collision;
+            if(context==null||pos==null)return EMPTY;
             try {return (boolean)ABOVE.invokeExact(context,collision,pos,true)?collision:EMPTY;}
             catch(Throwable error) {throw new IllegalStateException("Pepper leaf collision context failed",error);}
         }

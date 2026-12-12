@@ -19,12 +19,17 @@ final class NativeOilMotionHookLegacy {
 
     private NativeOilMotionHookLegacy() { }
 
-    private static void wrap(MethodVisitor visitor, String method, String input, String result) {
+    private static void wrap(MethodVisitor visitor, String bridgeInternal, String method, String input, String result) {
         visitor.visitVarInsn(Opcodes.ALOAD, 0);
-        visitor.visitMethodInsn(Opcodes.INVOKESTATIC, BRIDGE, method, "(" + input + "Ljava/lang/Object;)" + result, false);
+        visitor.visitMethodInsn(Opcodes.INVOKESTATIC, bridgeInternal, method, "(" + input + "Ljava/lang/Object;)" + result, false);
     }
 
     static DynamicType.Builder<?> entityVisitor(DynamicType.Builder<?> builder) {
+        return entityVisitor(builder, BRIDGE);
+    }
+
+    static DynamicType.Builder<?> entityVisitor(DynamicType.Builder<?> builder, String bridgeClass) {
+        String bridgeInternal = bridgeClass.replace('.', '/');
         return builder.visit(new AsmVisitorWrapper.ForDeclaredMethods()
                 .method(named("updateSwimming").and(takesArguments(0)), (type, method, visitor, context, pool, writer, reader) ->
                         new MethodVisitor(Opcodes.ASM9, visitor) {
@@ -42,18 +47,18 @@ final class NativeOilMotionHookLegacy {
                                     super.visitInsn(Opcodes.SWAP);
                                     super.visitMethodInsn(opcode, owner, name, desc, itf);
                                     super.visitInsn(Opcodes.SWAP);
-                                    wrap(this.mv, "swimFoot", "ZLjava/lang/Object;", "Z");
+                                    wrap(this.mv, bridgeInternal, "swimFoot", "ZLjava/lang/Object;", "Z");
                                     return;
                                 }
                                 super.visitMethodInsn(opcode, owner, name, desc, itf);
                                 if (opcode == Opcodes.INVOKEVIRTUAL && ENTITY.equals(owner) && "()Z".equals(desc)) {
                                     if ("isInWater".equals(name)) {
                                         this.contact++;
-                                        wrap(this.mv, "jumpWater", "Z", "Z");
+                                        wrap(this.mv, bridgeInternal, "jumpWater", "Z", "Z");
                                     }
                                     if ("isUnderWater".equals(name)) {
                                         this.eye++;
-                                        wrap(this.mv, "swimEye", "Z", "Z");
+                                        wrap(this.mv, bridgeInternal, "swimEye", "Z", "Z");
                                     }
                                 }
                             }
@@ -76,7 +81,7 @@ final class NativeOilMotionHookLegacy {
                                 if (opcode == Opcodes.INVOKEVIRTUAL && ENTITY.equals(owner)
                                         && "isInWater".equals(name) && "()Z".equals(desc)) {
                                     this.contact++;
-                                    wrap(this.mv, "jumpWater", "Z", "Z");
+                                    wrap(this.mv, bridgeInternal, "jumpWater", "Z", "Z");
                                 }
                             }
 
@@ -93,8 +98,18 @@ final class NativeOilMotionHookLegacy {
     }
 
     static DynamicType.Builder<?> visitor(DynamicType.Builder<?> builder, boolean hasTravelInFluid) {
+        return visitor(builder, hasTravelInFluid, BRIDGE, TravelConditionLegacy.class);
+    }
+
+    static DynamicType.Builder<?> visitor(
+            DynamicType.Builder<?> builder,
+            boolean hasTravelInFluid,
+            String bridgeClass,
+            Class<?> travelConditionAdvice
+    ) {
+        String bridgeInternal = bridgeClass.replace('.', '/');
         DynamicType.Builder<?> current = hasTravelInFluid
-                ? builder.visit(Advice.to(TravelConditionLegacy.class).on(named("shouldTravelInFluid").and(takesArguments(1))))
+                ? builder.visit(Advice.to(travelConditionAdvice).on(named("shouldTravelInFluid").and(takesArguments(1))))
                 : builder;
         String travelMethod = hasTravelInFluid ? "travelInFluid" : "travel";
         return current.visit(new AsmVisitorWrapper.ForDeclaredMethods()
@@ -108,7 +123,7 @@ final class NativeOilMotionHookLegacy {
                                 if (opcode == Opcodes.INVOKEVIRTUAL && (LIVING.equals(owner) || ENTITY.equals(owner))
                                         && "isInWater".equals(name) && "()Z".equals(desc)) {
                                     this.calls++;
-                                    wrap(this.mv, "water", "Z", "Z");
+                                    wrap(this.mv, bridgeInternal, "water", "Z", "Z");
                                 }
                             }
 
@@ -142,21 +157,21 @@ final class NativeOilMotionHookLegacy {
                                 if (this.jumping && opcode == Opcodes.INVOKEVIRTUAL && LIVING.equals(owner)
                                         && "jumpInLiquid".equals(name) && "(Lnet/minecraft/tags/TagKey;)V".equals(desc)) {
                                     this.jumps++;
-                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, BRIDGE, "jump", "(Ljava/lang/Object;Ljava/lang/Object;)V", false);
+                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, bridgeInternal, "jump", "(Ljava/lang/Object;Ljava/lang/Object;)V", false);
                                     return;
                                 }
                                 super.visitMethodInsn(opcode, owner, name, desc, itf);
                                 if (this.jumping && opcode == Opcodes.INVOKEVIRTUAL && (LIVING.equals(owner) || ENTITY.equals(owner))) {
                                     if ("getFluidHeight".equals(name) && "(Lnet/minecraft/tags/TagKey;)D".equals(desc)) {
                                         this.heights++;
-                                        wrap(this.mv, "jumpHeight", "D", "D");
+                                        wrap(this.mv, bridgeInternal, "jumpHeight", "D", "D");
                                     }
                                     if ("isInWater".equals(name) && "()Z".equals(desc)) {
                                         this.water++;
-                                        wrap(this.mv, "jumpWater", "Z", "Z");
+                                        wrap(this.mv, bridgeInternal, "jumpWater", "Z", "Z");
                                     }
                                     if ("isInShallowFluid".equals(name) && "(Lnet/minecraft/tags/TagKey;)Z".equals(desc)) {
-                                        wrap(this.mv, "shallow", "Z", "Z");
+                                        wrap(this.mv, bridgeInternal, "shallow", "Z", "Z");
                                     }
                                 }
                                 if (this.jumping && "pop".equals(name) && "net/minecraft/util/profiling/ProfilerFiller".equals(owner)) {

@@ -1,7 +1,7 @@
 plugins { id 'java' }
 
 group = 'ict.minesunshineone'
-version = providers.gradleProperty('version').orElse('26.12.1').get()
+version = providers.gradleProperty('version').orElse('26.12.2').get()
 
 repositories {
     mavenLocal()

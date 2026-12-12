@@ -11,6 +11,7 @@ import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.*;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.*;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.NamespacedKey;
 import ict.minesunshineone.grilling.item.GrillingItemComponents;
@@ -107,6 +108,8 @@ public final class SkewerVisuals extends RetainingSectionParser {
     public Item recipeIcon(ItemStack stack){
         try{
             if(!SkewerData.secret(stack)){String id=Items.id(stack);return id.startsWith("kaleidoscope_grilling:")?Item.byId(Key.of("show:kaleidoscope_grilling/recipe_icon/"+id.split(":",2)[1])):null;}
+            // Older clients use the book controller's ordinary skewer fallback, not a structured CMD icon.
+            if (!VersionHelper.isOrAbove1_21_4) return null;
             View current=view;if(current==null||SkewerData.raw(stack).isEmpty())return null;
             var icon=Item.byId(Key.of("show:kaleidoscope_grilling/recipe_icon/custom"));if(icon==null)return null;
             var data=metadata(current,stack,SkewerData.cooked(stack)?4:0);
@@ -130,6 +133,7 @@ public final class SkewerVisuals extends RetainingSectionParser {
             var models=current.fixed.get(modelId);if(models!=null)return Item.byId(models.get(phase==2?0:stage));
             return Item.byId(Key.of(modelId));
         }
+        if (!VersionHelper.isOrAbove1_21_4) return Item.byId(Key.of(id));
         var data=metadata(current,stack,stage);Item item=Item.byId(current.composed.get(id));if(item==null)return null;
         item.setJavaComponent("minecraft:custom_model_data",Map.of("floats",List.of((float)data.shape,(float)data.source),"colors",data.colors));
         return item;

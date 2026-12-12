@@ -66,6 +66,7 @@ import ict.minesunshineone.grilling.recipe.BowlFoodMigration;
 import ict.minesunshineone.grilling.recipe.ClearSeasoningCrafting;
 import ict.minesunshineone.grilling.recipe.ClearSeasoningMigration;
 import ict.minesunshineone.grilling.recipe.ColdHouttuyniaRecipe;
+import ict.minesunshineone.grilling.recipe.GrillingRecipeHub;
 import ict.minesunshineone.grilling.recipe.OilPressToolMigration;
 import ict.minesunshineone.grilling.recipe.OilProfiles;
 import ict.minesunshineone.grilling.recipe.SeasoningIngredients;
@@ -79,12 +80,20 @@ import ict.minesunshineone.grilling.worldgen.PepperWorldgen;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -93,7 +102,9 @@ import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.consumption.ConsumptionGuards;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
+import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.util.AtomicFiles;
 import net.kaleidoscope.lib.util.DeferredItemReturns;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.item.behavior.FurnitureItemBehavior;
@@ -233,6 +244,10 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
 
     public boolean cookeryTable(ImmutableBlockState state) {
         return this.cookery != null && this.cookery.table(state);
+    }
+
+    public CookeryIntegration cookery() {
+        return this.cookery;
     }
 
     public OilProfiles oils() {
@@ -410,6 +425,8 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         ClearSeasoningCrafting.register(this);
         Path packRoot = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
         try {
+            boolean hasKitchen = getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null;
+            syncExtraKitchenCompat(packRoot, hasKitchen);
             if (OilPressToolMigration.apply(getDataFolder().toPath().resolve("config.yml"))) {
                 reloadConfig();
                 getLogger().info("Updated default press tools to source item tag; original configuration bytes backed up.");
@@ -461,10 +478,93 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
             throw new IllegalStateException("Native oil registration requires a cold server start before worlds load");
         }
         this.worldOils = manage(NativeOilWorld.register());
-        if (getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null) {
-            // Attach before CE can deserialize kitchen blocks, so supplemental saved data is never discarded.
-            this.cookery = manage(new CookeryIntegration(this));
-            this.cookery.installHooks();
+    }
+
+    @Override
+    protected boolean useManagedContentInstaller() {
+        return true;
+    }
+
+    private static void syncExtraKitchenCompat(Path packRoot, boolean hasKitchen) throws IOException {
+        Path normalizedRoot = packRoot.toAbsolutePath().normalize();
+        Path index = normalizedRoot.resolve(".kaleidoscope-extra-compat.properties");
+        Properties previous = new Properties();
+        Properties current = new Properties();
+        if (Files.exists(index)) {
+            try (InputStream stream = Files.newInputStream(index)) {
+                previous.load(stream);
+            }
+        }
+        List<String> extraFiles = List.of("grilling_bowls.yml", "source_cooking.yml");
+        if (!hasKitchen) {
+            for (String fileName : extraFiles) {
+                String rel = "configuration/compat/" + fileName;
+                if (!previous.containsKey(rel)) {
+                    continue;
+                }
+                Path target = normalizedRoot.resolve(rel);
+                if (Files.exists(target)) {
+                    Path backupDir = normalizedRoot.resolve("compat");
+                    Files.createDirectories(backupDir);
+                    Path saved = Files.createTempFile(backupDir, fileName.replace(".yml", "-disabled-"), ".yml");
+                    Files.copy(target, saved, StandardCopyOption.REPLACE_EXISTING);
+                    Files.delete(target);
+                }
+                previous.remove(rel);
+            }
+        } else {
+            for (String fileName : extraFiles) {
+                Path source = normalizedRoot.resolve("compat").resolve(fileName);
+                if (!Files.isRegularFile(source)) {
+                    continue;
+                }
+                String rel = "configuration/compat/" + fileName;
+                Path target = normalizedRoot.resolve(rel);
+                byte[] bytes = Files.readAllBytes(source);
+                String nextHash = sha256(bytes);
+                String oldHash = previous.getProperty(rel);
+                if (!Files.exists(target)) {
+                    AtomicFiles.writeAtomic(target, bytes);
+                    current.setProperty(rel, nextHash);
+                    continue;
+                }
+                String diskHash = sha256(Files.readAllBytes(target));
+                if (diskHash.equals(nextHash)) {
+                    current.setProperty(rel, nextHash);
+                    continue;
+                }
+                if (oldHash != null && diskHash.equals(oldHash)) {
+                    AtomicFiles.writeAtomic(target, bytes);
+                    current.setProperty(rel, nextHash);
+                    continue;
+                }
+                if (oldHash != null) {
+                    current.setProperty(rel, oldHash);
+                    if (oldHash.equals(nextHash)) {
+                        continue;
+                    }
+                }
+                Path candidate = target.resolveSibling(target.getFileName() + ".new");
+                if (!Files.exists(candidate) || !sha256(Files.readAllBytes(candidate)).equals(nextHash)) {
+                    AtomicFiles.writeAtomic(candidate, bytes);
+                }
+            }
+        }
+        previous.forEach(current::putIfAbsent);
+        if (!current.isEmpty() && (!Files.exists(index) || !current.equals(previous))) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            current.store(output, "Managed extra kitchen compatibility defaults; user changes are retained");
+            AtomicFiles.writeAtomic(index, output.toByteArray());
+        } else if (current.isEmpty() && Files.exists(index)) {
+            Files.delete(index);
+        }
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
         }
     }
 
@@ -500,6 +600,43 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
                     } else {
                         source.getSender().sendMessage("该命令需要玩家执行");
                     }
+                }
+            });
+            event.registrar().register("kgrecipe", "打开烟火烧烤配方指南", new BasicCommand() {
+                @Override
+                public void execute(CommandSourceStack source, String[] args) {
+                    CommandSender sender = source.getSender();
+                    if (!sender.hasPermission(namespace() + ".recipe.browse")) {
+                        sender.sendMessage("没有配方浏览权限");
+                        return;
+                    }
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage("该命令仅限玩家使用");
+                        return;
+                    }
+                    if (args.length > 0 && RecipeHub.hasStation(namespace(), args[0])) {
+                        RecipeHub.openStation(player, namespace(), args[0]);
+                    } else {
+                        RecipeHub.openAddon(player, namespace());
+                    }
+                }
+
+                @Override
+                public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                    if (args.length <= 1) {
+                        String prefix = args.length == 0 ? "" : args[0];
+                        return RecipeHub.activeAddons().stream()
+                                .filter(addon -> addon.id().equals(namespace()))
+                                .flatMap(addon -> addon.stations().stream().map(RecipeHub.Station::id))
+                                .filter(id -> id.startsWith(prefix))
+                                .toList();
+                    }
+                    return List.of();
+                }
+
+                @Override
+                public String permission() {
+                    return namespace() + ".recipe.browse";
                 }
             });
         });
@@ -578,6 +715,7 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
         registerManagedParser(this.skewerVisuals);
         manage(new ColdHouttuyniaRecipe(this));
         SkewerBookRecipe.register(this);
+        manage(SkewerBookRecipe::restoreRemainders);
         ItemBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"), (pack, path, id, section) ->
                 new SkewerBookUse(this, FurnitureItemBehavior.FACTORY.create(pack, path, id, section)));
         FurnitureBehaviors.register(Key.of("kaleidoscope_grilling:skewer_book"),
@@ -634,12 +772,15 @@ public final class KaleidoscopeGrillingPlugin extends AddonPlugin {
             SafeScheduler.runEntity(this, player, () -> plateListener.hydrate(player));
         }
         if (getServer().getPluginManager().isPluginEnabled("KaleidoscopeCookeryPlugin")) {
-            if (this.cookery == null) {
-                this.cookery = manage(new CookeryIntegration(this));
-            }
-            this.cookery.installHooks();
+            this.cookery = manage(new CookeryIntegration(this));
             this.cookery.activate();
         }
+        registerRecipeHub(
+                "烟火烧烤",
+                "kaleidoscope_grilling:grill",
+                List.of("有序穿串、烧烤架烤制、榨油机压榨、调料瓶调配与大油缸换装"),
+                GrillingRecipeHub.stations(this)
+        );
         if (!this.effects.cursedSkewerSupported()) {
             getLogger().warning("Grilling server datapack is missing; ordinary_skewer consumption is blocked until the supplied datapack is installed and the server restarted.");
         }

@@ -41,4 +41,5 @@ public final class VatFluids extends RetainingSectionParser {
     public Container filled(String id) { return containers.stream().filter(value -> value.filled.equals(id)).findFirst().orElse(null); }
     public Container empty(String id, String fluid, int amount) { return containers.stream().filter(value -> value.empty.equals(id) && value.fluid.equals(fluid) && value.amount <= amount).findFirst().orElse(null); }
     public Container fluid(String fluid) { return containers.stream().filter(value -> value.fluid.equals(fluid)).findFirst().orElse(null); }
+    public List<Container> all() { return containers; }
 }

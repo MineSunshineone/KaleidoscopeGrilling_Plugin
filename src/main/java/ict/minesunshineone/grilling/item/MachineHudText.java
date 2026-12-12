@@ -3,7 +3,7 @@ package ict.minesunshineone.grilling.item;
 import ict.minesunshineone.grilling.api.OilPressContainerApi;
 import ict.minesunshineone.grilling.block.entity.*;
 import ict.minesunshineone.grilling.recipe.OilPotState;
-import ict.minesunshineone.grilling.compat.CookeryCompanionController;
+import ict.minesunshineone.grilling.compat.CookeryHudData;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.*;
 import net.kyori.adventure.text.format.*;
@@ -45,7 +45,7 @@ public final class MachineHudText {
         if(stage>=2)return !integration||seasoned?"take":"take_or_season";
         if(stage==1||seasoned)return "stir";return integration?"stir_or_season":"stir";
     }
-    public static Frame cooking(CookeryCompanionController.HudData data){
+    public static Frame cooking(CookeryHudData data){
         String status=cookingStatus(data.stage(),data.heat(),data.hasOil(),data.seasoned(),data.integration());
         Component oil=data.hasOil()?text("pot.oil."+(data.oil().isEmpty()?"fat":data.oil())):text("pot.oil.none");
         Component first=text("pot.title").append(SEPARATOR).append(text("pot.status",text("pot.state."+status)));

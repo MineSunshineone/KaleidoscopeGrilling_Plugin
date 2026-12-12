@@ -4,7 +4,8 @@ import ict.minesunshineone.grilling.block.entity.GrillController;
 import ict.minesunshineone.grilling.block.entity.OilPotController;
 import ict.minesunshineone.grilling.block.entity.OilPressController;
 import ict.minesunshineone.grilling.block.entity.VatController;
-import ict.minesunshineone.grilling.compat.CookeryCompanionController;
+import ict.minesunshineone.grilling.compat.CookeryHudData;
+import ict.minesunshineone.grilling.compat.CookeryIntegration;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.bossbar.BossBar;
@@ -259,8 +260,8 @@ public final class MachineHud implements AutoCloseable {
             return MachineHudText.vat(vat.fluid(), vat.amount());
         }
         if (Bukkit.getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null) {
-            CookeryCompanionController cooking = be.controller.get(CookeryCompanionController.class, 0);
-            CookeryCompanionController.HudData state = cooking == null ? null : cooking.hudData();
+            CookeryIntegration integration = this.plugin.cookery();
+            CookeryHudData state = integration == null ? null : integration.hudData(be);
             if (state != null) {
                 return MachineHudText.cooking(state);
             }

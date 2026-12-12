@@ -22,6 +22,7 @@ import net.momirealms.craftengine.core.plugin.config.*;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.*;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import java.nio.file.Path;
 import java.util.*;
@@ -145,7 +146,8 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         boolean animations=animationsEnabled();var current=GrillingItemComponents.getConsumable(stack);
         if(current!=null){
             boolean duration=!intrinsic||current.consumeSeconds()==1.25f||current.consumeSeconds()==1.6f||current.consumeSeconds()==profile.ticks/20f;
-            String previousSound=current.sound();boolean sound=previousSound.equals("minecraft:entity.generic.eat")||previousSound.equals("minecraft:intentionally_empty");
+            String previousSound = current.sound();
+            boolean sound = VersionHelper.isOrAbove1_21_2 && (previousSound.equals("minecraft:entity.generic.eat") || previousSound.equals("minecraft:intentionally_empty"));
             float seconds=animations?profile.ticks/20f:1.25f;
             String cue=animations?"minecraft:intentionally_empty":"minecraft:entity.generic.eat";
             if(duration&&current.consumeSeconds()!=seconds||sound&&!previousSound.equals(cue)||duration&&sound&&current.hasConsumeParticles()==animations){
@@ -154,7 +156,7 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
                 GrillingItemComponents.updateConsumable(stack,duration?seconds:null,sound?cue:null,duration&&sound?!animations:null);changed=true;
             }
         }
-        if(intrinsic){var model=GrillingItemComponents.getCustomModelData(stack);var flags=model==null?List.<Boolean>of():model.flags();
+        if(intrinsic && VersionHelper.isOrAbove1_21_4){var model=GrillingItemComponents.getCustomModelData(stack);var flags=model==null?List.<Boolean>of():model.flags();
             if(flags.size()<2||flags.get(1)==animations){var updated=new ArrayList<>(flags);while(updated.size()<2)updated.add(false);updated.set(1,!animations);GrillingItemComponents.setCustomModelData(stack,model==null?List.of():model.floats(),updated,model==null?List.of():model.strings(),model==null?List.of():model.colors());changed=true;}
         }
         return changed;
@@ -175,7 +177,7 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         int gui=visual!=null&&visual.floats().size()>1?visual.floats().get(1).intValue():-1;
         var colors=visual!=null&&visual.colors().size()>=111?visual.colors().subList(96,111):List.<Integer>of();
         var selected=intrinsic&&profile==SkewerEatingProfile.THREE_RANDOM?profile.choose(ThreadLocalRandom.current().nextBoolean()):profile;var state=new Use(player,slot,selected,new SkewerEatingHud(definition.hud,gui,colors));var prepared=held.clone();int before=-1;
-        if(intrinsic&&profile==SkewerEatingProfile.THREE_RANDOM){
+        if(intrinsic && VersionHelper.isOrAbove1_21_4 && profile==SkewerEatingProfile.THREE_RANDOM){
             var data=GrillingItemComponents.getCustomModelData(prepared);var flags=new ArrayList<>(data==null?List.<Boolean>of():data.flags());before=(data==null?0:4)+(flags.isEmpty()?0:flags.getFirst()?2:1);
             if(flags.isEmpty())flags.add(selected==SkewerEatingProfile.THREE_ALT);else flags.set(0,selected==SkewerEatingProfile.THREE_ALT);
             GrillingItemComponents.setCustomModelData(prepared,data==null?List.of():data.floats(),flags,data==null?List.of():data.strings(),data==null?List.of():data.colors());
@@ -195,7 +197,9 @@ public final class SkewerEating extends RetainingSectionParser implements Listen
         int ticks=Math.min(baseTicks,state.selected.ticks);if(ticks<=0){stop(actor);return 0;}
         synchronized(using){if(closed||using.get(state.id)!=state||state.active)return 0;state.active=true;if(clock!=null){if(baseTicks==ticks)clock.remove(state.id);else clock.put(state.id,baseTicks-ticks);}}
         var consumable=GrillingItemComponents.getConsumable(actor.getActiveItem());
-        if(soundHooks!=null&&consumable!=null&&consumable.sound().equals("minecraft:intentionally_empty"))try{
+        // 1.21.1 has no consumable sound field. Its legacy hook intercepts the ordinary eating sound.
+        if (soundHooks != null && consumable != null && (!VersionHelper.isOrAbove1_21_2
+                || consumable.sound().equals("minecraft:intentionally_empty"))) try {
             state.sound=new SkewerEatingSound(plugin,state.actor,state.selected,soundPackets,soundHooks);
         }catch(RuntimeException error){plugin.getLogger().log(java.util.logging.Level.SEVERE,"Cannot start skewer eating sound",error);}
         if(closed){if(clock!=null)clock.remove(actor.getUniqueId());stop(actor);if(state.sound!=null)state.sound.close();return 0;}

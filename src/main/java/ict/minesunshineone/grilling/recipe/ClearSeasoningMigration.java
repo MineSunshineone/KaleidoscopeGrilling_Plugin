@@ -12,6 +12,7 @@ import java.util.zip.*;
 /** Upgrade owned legacy recipes only; preserve operator overrides and unrelated nodes. */
 public final class ClearSeasoningMigration {
     private static final String ENTRY="configuration/recipe/crafting.yml",NS="kaleidoscope_grilling:";
+    private static final String OLD_EMPTY_POT = NS + "oil_pot_empty";
     private static final Map<String,String> PREPARATIONS=Map.of("prep_beef_chunks","minecraft:beef","prep_chicken_skin","minecraft:chicken","prep_chicken_wing","minecraft:chicken","prep_potato_slice","minecraft:potato","prep_carrot_dice","minecraft:carrot","prep_minced_houttuynia",NS+"houttuynia","prep_canola_powder",NS+"canola_seeds","onion_powder",NS+"onion");
     private ClearSeasoningMigration(){ }
     public static int apply(Path folder,InputStream archive)throws IOException{
@@ -22,6 +23,8 @@ public final class ClearSeasoningMigration {
             try{String source=new String(original,StandardCharsets.UTF_8);yaml.load(source);tree=yaml.compose(new StringReader(source));}catch(org.yaml.snakeyaml.error.YAMLException invalid){throw new IOException("Invalid clear recipe configuration; original retained",invalid);}
             if(!(at(tree,"recipes") instanceof MappingNode recipes))return 0;var changes=new HashMap<String,String>();
             var removed=new HashSet<String>();
+            // Modified or unindexed packs retain their crafting.yml when the installer writes .new.
+            if (stockEmptyPot(at(recipes, OLD_EMPTY_POT))) removed.add(OLD_EMPTY_POT);
             PREPARATIONS.forEach((name,inputItem)->{String result=NS+(name.startsWith("prep_")?name.substring(5):name);if(preparationShortcut(at(recipes,NS+name),inputItem,result))removed.add(NS+name);});
             recipes.getValue().removeIf(entry->removed.contains(text(entry.getKeyNode())));
             for(String kind:List.of("empty","pending","special")){String key=NS+"clear_seasoning_"+kind,item=NS+(kind.equals("empty")?"empty_seasoning_bottle":kind+"_seasoning");if(legacy(at(recipes,key),item))changes.put(key,item);}
@@ -35,6 +38,18 @@ public final class ClearSeasoningMigration {
             Path temporary=Files.createTempFile(file.getParent(),"clear-seasoning-",".tmp");try{Files.write(temporary,next);if(!Arrays.equals(original,Files.readAllBytes(file)))throw new IOException("Clear recipe configuration changed before commit");Files.move(temporary,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(temporary);}
             return changes.size()+removed.size();
         }
+    }
+    private static boolean stockEmptyPot(Node node) {
+        return node instanceof MappingNode recipe
+                && keys(recipe).equals(Set.of("type", "pattern", "ingredients", "result"))
+                && "shaped".equals(text(at(recipe, "type")))
+                && at(recipe, "pattern") instanceof SequenceNode pattern
+                && pattern.getValue().stream().map(ClearSeasoningMigration::text).toList().equals(List.of("B B", "B B", " B "))
+                && at(recipe, "ingredients") instanceof MappingNode ingredients
+                && keys(ingredients).equals(Set.of("B")) && "minecraft:brick".equals(text(at(ingredients, "B")))
+                && at(recipe, "result") instanceof MappingNode result
+                && keys(result).equals(Set.of("id", "count")) && OLD_EMPTY_POT.equals(text(at(result, "id")))
+                && at(result, "count") instanceof ScalarNode count && Tag.INT.equals(count.getTag()) && "1".equals(count.getValue());
     }
     private static boolean preparationShortcut(Node node,String input,String resultItem){
         if(!(node instanceof MappingNode map)||!keys(map).equals(Set.of("type","ingredients","result"))||!"shapeless".equals(text(at(map,"type"))))return false;

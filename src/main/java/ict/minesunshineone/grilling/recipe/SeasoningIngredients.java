@@ -46,6 +46,7 @@ public final class SeasoningIngredients extends RetainingSectionParser {
     public boolean hasBase(List<String> ingredients) { return SeasoningRules.hasBase(ingredients, snapshot.base); }
     public long count(List<String> ingredients, String kind) { var data = snapshot; return ingredients.stream().filter(id -> { var value = data.items.get(id); return value != null && value.kind.equals(kind); }).count(); }
     public Set<String> bases() { return snapshot.base; }
+    public Map<String, Ingredient> all() { return snapshot.items; }
     public long revision() { return snapshot.revision; }
     public List<Integer> colors(String ingredient) { var value = snapshot.items.get(ingredient); return value == null ? List.of(0xb86b45, 0xe0a56a) : value.colors; }
 }

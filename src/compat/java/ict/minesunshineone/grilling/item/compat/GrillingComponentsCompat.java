@@ -1,73 +1,29 @@
 package ict.minesunshineone.grilling.item.compat;
 
 import ict.minesunshineone.grilling.item.GrillingItemComponents;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 import net.kaleidoscope.lib.compat.ItemCompat;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Multi-version (1.21.1-26.3) NMS bridge for DataComponents.CONTAINER and ItemStack.finishUsingItem.
+ * Multi-version (1.21.1-26.3) NMS bridge for ItemStack.finishUsingItem, tool damage, and native item IDs.
+ * Container read/write is handled directly via CraftEngine's cross-version ItemContainerContentsProxy.
  */
 public final class GrillingComponentsCompat implements GrillingItemComponents.Compat {
-    private static final MethodHandle CONTAINER_STREAM = resolveContainerStreamHandle();
-
     public GrillingComponentsCompat() { }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<ItemStack> getContainer(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return null;
-        }
-        net.minecraft.world.item.ItemStack nms = (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(stack);
-        ItemContainerContents contents = nms.get(DataComponents.CONTAINER);
-        if (contents == null) {
-            return null;
-        }
-        try {
-            Stream<net.minecraft.world.item.ItemStack> stream = (Stream<net.minecraft.world.item.ItemStack>) CONTAINER_STREAM.invokeExact(contents);
-            List<ItemStack> result = new ArrayList<>();
-            stream.forEach(item -> result.add(item == null || item.isEmpty()
-                    ? ItemStack.empty()
-                    : ItemCompat.asBukkitCopy(item)));
-            return result;
-        } catch (Throwable error) {
-            if (error instanceof Error fatal) {
-                throw fatal;
-            }
-            throw new IllegalStateException("Cannot read native container component", error);
-        }
+        return GrillingItemComponents.getContainer(stack);
     }
 
     @Override
     public void setContainer(ItemStack stack, List<ItemStack> items) {
-        if (stack == null || stack.isEmpty()) {
-            return;
-        }
-        List<net.minecraft.world.item.ItemStack> nmsItems = new ArrayList<>(items.size());
-        for (ItemStack item : items) {
-            if (item == null || item.isEmpty()) {
-                nmsItems.add(net.minecraft.world.item.ItemStack.EMPTY);
-            } else {
-                nmsItems.add((net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(item));
-            }
-        }
-        net.minecraft.world.item.ItemStack nms = (net.minecraft.world.item.ItemStack) ItemCompat.asNMSCopy(stack);
-        nms.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(nmsItems));
-        ItemStack updated = ItemCompat.asBukkitCopy(nms);
-        stack.setItemMeta(updated.getItemMeta());
+        GrillingItemComponents.setContainer(stack, items);
     }
 
     @Override
@@ -107,19 +63,5 @@ public final class GrillingComponentsCompat implements GrillingItemComponents.Co
             case BODY -> net.minecraft.world.entity.EquipmentSlot.BODY;
             default -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
         };
-    }
-
-    private static MethodHandle resolveContainerStreamHandle() {
-        for (String name : new String[]{"itemCopies", "stream"}) {
-            try {
-                Method found = ItemContainerContents.class.getMethod(name);
-                return MethodHandles.publicLookup()
-                        .unreflect(found)
-                        .asType(MethodType.methodType(Stream.class, ItemContainerContents.class));
-            } catch (ReflectiveOperationException ignored) {
-                // Try next version's method name
-            }
-        }
-        throw new ExceptionInInitializerError("ItemContainerContents.itemCopies/stream not found");
     }
 }

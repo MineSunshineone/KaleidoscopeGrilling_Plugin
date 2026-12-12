@@ -4,6 +4,7 @@ import ict.minesunshineone.grilling.block.entity.render.GrillSoundPackets;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
 import ict.minesunshineone.grilling.recipe.SkewerEatingProfile;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.kaleidoscope.lib.compat.EntityPositionPackets;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.*;
 import net.momirealms.craftengine.core.util.Key;
@@ -45,8 +46,10 @@ public final class SkewerEatingSound implements AutoCloseable {
     public synchronized void tick(){
         if(closed)return;if(!world.equals(actor.getWorld().getUID())){close();return;}
         var position=actor.getLocation();if(x!=position.getX()||y!=position.getY()||z!=position.getZ()){
-            x=position.getX();y=position.getY();z=position.getZ();Object path=PositionPathProxy.INSTANCE.of(Vec3Proxy.INSTANCE.newInstance(x,y,z));
-            client.sendPacket(ClientboundEntityPositionSyncPacketProxy.INSTANCE.newInstance(id,path,0,0,false),false);
+            x = position.getX();
+            y = position.getY();
+            z = position.getZ();
+            client.sendPacket(EntityPositionPackets.sync(id, x, y, z), false);
         }
         long now=System.nanoTime();if(now-next>=0){client.sendPacket(play(),false);next=now+length;}
     }

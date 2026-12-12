@@ -3,6 +3,7 @@ package ict.minesunshineone.grilling.block.behavior;
 import ict.minesunshineone.grilling.crop.PepperNative;
 import ict.minesunshineone.grilling.crop.PlantNeighborhoods;
 import ict.minesunshineone.grilling.plugin.KaleidoscopeGrillingPlugin;
+import net.kaleidoscope.lib.compat.BlockGrowCompat;
 import net.kaleidoscope.lib.item.Items;
 import io.papermc.paper.event.entity.EntityInsideBlockEvent;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -13,10 +14,10 @@ import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.block.behavior.*;
 import net.momirealms.craftengine.core.block.property.Property;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.core.world.context.*;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.block.CraftBlockProxy;
-import net.momirealms.craftengine.proxy.bukkit.craftbukkit.event.CraftEventFactoryProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.*;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlockProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockBehaviourProxy;
@@ -46,7 +47,10 @@ public final class PepperLeavesBehavior extends WaterloggedBlockBehavior impleme
     @Override public boolean canRandomlyTick(ImmutableBlockState state) {return plugin.isEnabled()&&(!state.get(pepper)||!state.get(persistent)&&state.get(distance)==7);}
     @Override public Object updateShape(Object block,Object[] args) {
         if(!plugin.isEnabled())return args[0];
-        Object result=super.updateShape(block,args);PepperNative.schedule(args[2],args[updateShape$blockPos],block,1);return result;
+        Object result=super.updateShape(block,args);
+        Object level=VersionHelper.isOrAbove1_21_2?args[2]:args[updateShape$level];
+        PepperNative.schedule(level,args[updateShape$blockPos],block,1);
+        return result;
     }
     @Override public void tick(Object block,Object[] args) {
         if(!plugin.isEnabled())return;
@@ -91,7 +95,7 @@ public final class PepperLeavesBehavior extends WaterloggedBlockBehavior impleme
         var target=CraftBlockProxy.INSTANCE.at(args[1],args[2]);var current=before;
         if(!before.get(pepper) && PepperNative.nextInt(args[3],20)==0) {
             var grown=before.with(pepper,true);
-            CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(args[1],args[2],grown.customBlockState().minecraftState(),UpdateFlags.UPDATE_ALL);
+            BlockGrowCompat.handleBlockGrowEvent(args[1],args[2],grown.customBlockState().minecraftState(),UpdateFlags.UPDATE_ALL);
             current=CraftEngineBlocks.getCustomBlockState(target);if(current==null || current.owner().value()!=blockDefinition)return;
         }
         if(!current.get(persistent) && current.get(distance)==7 && decayReady(target) && new LeavesDecayEvent(target).callEvent()

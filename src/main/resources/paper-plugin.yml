@@ -28,3 +28,5 @@ dependencies:
 permissions:
   kaleidoscope_grilling.admin:
     default: op
+  kaleidoscope_grilling.recipe.browse:
+    default: op

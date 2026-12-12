@@ -22,7 +22,7 @@ public final class GrillingListener implements Listener {
 
     public GrillingListener(KaleidoscopeGrillingPlugin plugin) { this.plugin = plugin; ingredientConsumption=new IngredientConsumption(plugin); }
 
-    // Shiroha emits no air-use event for an empty main hand. Handle the resulting
+    // Paper emits no air-use event for an empty main hand. Handle the resulting
     // offhand event, but don't dismantle a second skewer on a main-hand click's fallback packet.
     static boolean mayHandleSneakDisassembly(EquipmentSlot hand, boolean block, boolean mainEmpty, boolean mainOwnsBlock) {
         if (block) return hand == (mainOwnsBlock ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND);

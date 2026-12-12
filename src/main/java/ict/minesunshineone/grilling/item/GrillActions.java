@@ -9,6 +9,7 @@ import net.momirealms.craftengine.core.item.network.*;
 import net.momirealms.craftengine.core.item.processor.NetworkItemProcessor;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -60,6 +61,7 @@ public final class GrillActions implements NetworkItemProcessor,Listener,AutoClo
         }
     }
     public void start(Player player,EquipmentSlot hand,String kind,ItemStack expected){
+        if (!VersionHelper.isOrAbove1_21_2) return;
         if(closed||!plugin.isEnabled()||!Bukkit.isOwnedByCurrentRegion(player)||hand!=EquipmentSlot.HAND&&hand!=EquipmentSlot.OFF_HAND)return;
         GrillActionModels.duration(kind);if(!expected.equals(player.getInventory().getItem(hand)))return;stop(player);ItemStack held=player.getInventory().getItem(hand);if(held.isEmpty())return;repair(held);
         var use=new Use(player,hand,kind,plugin);
@@ -135,6 +137,7 @@ public final class GrillActions implements NetworkItemProcessor,Listener,AutoClo
     }
     public void prepareModels(java.nio.file.Path root)throws java.io.IOException{var keys=GrillActionModels.apply(root,models());if(!closed)modelKeys=keys;}
     private Map<String,Boolean> models(){
+        if (!VersionHelper.isOrAbove1_21_2) return Map.of();
         var result=new HashMap<String,Boolean>();for(String id:List.of("kaleidoscope_grilling:oil_pot","kaleidoscope_grilling:oil_pot_empty","kaleidoscopecookery:oil_pot","kaleidoscopecookery:oil_pot_empty","kaleidoscope_grilling:special_seasoning")){
             Item item=Item.byId(Key.of(id));if(item!=null&&!item.isEmpty())net.kaleidoscope.lib.item.ClientItemModels.resolve(item).ifPresent(model->result.put(model,id.endsWith("seasoning")));
         }for(var type:ict.minesunshineone.grilling.recipe.OilPotState.Type.values()){var profile=plugin.oils().get(type);if(profile!=null)result.put(profile.heldModel(),false);}return Map.copyOf(result);

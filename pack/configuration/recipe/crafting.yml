@@ -1,15 +1,4 @@
 recipes:
-  kaleidoscope_grilling:oil_pot_empty:
-    type: shaped
-    pattern:
-      - B B
-      - B B
-      - ' B '
-    ingredients:
-      B: minecraft:brick
-    result:
-      id: kaleidoscope_grilling:oil_pot_empty
-      count: 1
   kaleidoscope_grilling:clear_seasoning_empty:
     type: shapeless_transform
     merge_components: false

@@ -7,14 +7,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.kaleidoscope.lib.compat.DataComponentCompat;
+import net.kaleidoscope.lib.compat.ItemCompat;
 import net.kyori.adventure.text.Component;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.item.component.DataComponentKeys;
+import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.custom.DiscardedPayloadProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.item.ItemStackProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.item.ItemStackTemplateProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.item.component.ItemContainerContentsProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
@@ -53,6 +59,7 @@ public final class GrillingItemComponents {
     }
 
     private static final String COMPAT_CLASS = "ict.minesunshineone.grilling.item.compat.GrillingComponentsCompat";
+    private static final Object COMPAT_LOCK = new Object();
     private static volatile Compat compat;
     private static final Object SHADOW_NONE;
     private static final MethodHandle SHADOW_SETTER;
@@ -61,11 +68,16 @@ public final class GrillingItemComponents {
     private static Compat compat() {
         Compat instance = compat;
         if (instance == null) {
-            try {
-                instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
-                compat = instance;
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Cannot initialize GrillingComponentsCompat", error);
+            synchronized (COMPAT_LOCK) {
+                instance = compat;
+                if (instance == null) {
+                    try {
+                        instance = (Compat) Class.forName(COMPAT_CLASS).getConstructor().newInstance();
+                        compat = instance;
+                    } catch (ReflectiveOperationException error) {
+                        throw new IllegalStateException("Cannot initialize GrillingComponentsCompat", error);
+                    }
+                }
             }
         }
         return instance;
@@ -168,18 +180,68 @@ public final class GrillingItemComponents {
         return DataComponentCompat.hasComponent(stack, DataComponentKeys.CONTAINER);
     }
 
+    public static List<ItemStack> getContainer(Item wrapped) {
+        if (wrapped == null || wrapped.isEmpty()) {
+            return null;
+        }
+        Object contents = wrapped.getExactComponent(DataComponentKeys.CONTAINER);
+        if (contents == null) {
+            return null;
+        }
+        return readContainerContents(contents);
+    }
+
     public static List<ItemStack> getContainer(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        return compat().getContainer(stack);
+        return getContainer(ItemStackUtils.wrap(stack));
     }
 
     public static void setContainer(ItemStack stack, List<ItemStack> items) {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        compat().setContainer(stack, items);
+        List<Object> nmsItems = new ArrayList<>(items.size());
+        for (ItemStack item : items) {
+            if (item == null || item.isEmpty()) {
+                nmsItems.add(ItemStackProxy.EMPTY);
+            } else {
+                nmsItems.add(ItemCompat.asNMSCopy(item));
+            }
+        }
+        Item wrapped = ItemStackUtils.wrap(stack);
+        wrapped.setExactComponent(DataComponentKeys.CONTAINER, ItemContainerContentsProxy.INSTANCE.fromItems(nmsItems));
+        syncBack(stack, wrapped);
+    }
+
+    private static List<ItemStack> readContainerContents(Object contents) {
+        List<Object> containerItems = ItemContainerContentsProxy.INSTANCE.getItems(contents);
+        List<ItemStack> result = new ArrayList<>(containerItems.size());
+        if (VersionHelper.isOrAbove26_1) {
+            for (Object entry : containerItems) {
+                Object nmsStack = null;
+                if (entry instanceof Optional<?> optional) {
+                    if (optional.isPresent()) {
+                        nmsStack = ItemStackTemplateProxy.INSTANCE.create(optional.get());
+                    }
+                } else if (entry != null) {
+                    nmsStack = ItemStackTemplateProxy.CLASS != null && ItemStackTemplateProxy.CLASS.isInstance(entry)
+                            ? ItemStackTemplateProxy.INSTANCE.create(entry)
+                            : entry;
+                }
+                result.add(nmsStack == null || ItemStackProxy.INSTANCE.isEmpty(nmsStack)
+                        ? ItemStack.empty()
+                        : ItemCompat.asBukkitCopy(nmsStack));
+            }
+        } else {
+            for (Object nmsStack : containerItems) {
+                result.add(nmsStack == null || ItemStackProxy.INSTANCE.isEmpty(nmsStack)
+                        ? ItemStack.empty()
+                        : ItemCompat.asBukkitCopy(nmsStack));
+            }
+        }
+        return result;
     }
 
     public static void unsetContainer(ItemStack stack) {
@@ -204,6 +266,30 @@ public final class GrillingItemComponents {
             return -1;
         }
         return compat().nativeItemId(stack);
+    }
+
+    /** For type changes on the same carrier. Before 1.21.2 CE selects its model by integer CMD. */
+    static void copyModel(Item source, Item target) {
+        copyComponent(source, target, VersionHelper.isOrAbove1_21_2 ? DataComponentKeys.ITEM_MODEL : DataComponentKeys.CUSTOM_MODEL_DATA);
+    }
+
+    static void copyComponent(Item source, Item target, Key key) {
+        Object value = source.getExactComponent(key);
+        if (value == null) target.removeComponent(key);
+        else target.setExactComponent(key, value);
+    }
+
+    /** In 1.21.1 nutrition and eating time share a component; rebuilding a plate must not reset its timer. */
+    static void setNutrition(Item item, int nutrition, double saturation, boolean alwaysEat) {
+        Map<String, Object> food = new LinkedHashMap<>();
+        food.put("nutrition", nutrition);
+        food.put("saturation", saturation);
+        food.put("can_always_eat", alwaysEat);
+        if (!VersionHelper.isOrAbove1_21_2 && item.getComponentAsJava(DataComponentKeys.FOOD) instanceof Map<?, ?> current
+                && current.get("eat_seconds") instanceof Number seconds) {
+            food.put("eat_seconds", seconds);
+        }
+        item.setJavaComponent(DataComponentKeys.FOOD, food);
     }
 
     public static CustomModelDataSnapshot getCustomModelData(ItemStack stack) {
